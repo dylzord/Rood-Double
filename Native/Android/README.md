@@ -1,6 +1,6 @@
 # Rood Double
 
-**0.1.0 · Beta release candidate**
+**0.1.1 · Beta**
 
 ## Description
 
@@ -8,7 +8,7 @@
 
 ## Install and import game data
 
-Download `Rood-Double-0.1.0.apk` from the GitHub Releases page and install it on
+Download `Rood-Double-0.1.1.apk` from the GitHub Releases page and install it on
 your AYN Thor. Enable the lower screen and open Rood Double from the upper
 screen. Bring your own US copy of Vagrant Story (`SLUS-01040`) and choose one of
 the import methods below. The **Play** button becomes available when the
@@ -90,7 +90,7 @@ tools/meson-1.9.0-633807/meson.py
 Use a complete sfizz source archive with its submodules included. The
 build downloads and verifies the remaining media and HD UI dependencies.
 It writes a debug-signed APK to `build/rood-android/Rood-Double-debug.apk`.
-Pass `-NativeOnly` to build only the native game library. The 0.1.0 beta APK
+Pass `-NativeOnly` to build only the native game library. The 0.1.1 beta APK
 also uses debug signing.
 
 ## Credits

@@ -78,11 +78,11 @@ bool UpdateGearMenu(bool open, std::span<const VS::u8> itemNames) {
     if (open) PublishGear(-2, false);
     return false;
   }
-  if (!command) return open;
-  if (!Rood_CanChangeGear()) {
+  if ((open || command) && !Rood_CanChangeGear()) {
     if (open) PublishGear(-2, false);
     return false;
   }
+  if (!command) return open;
 
   const int slot = command->slot;
   if (command->type != OpenGear && (!open || slot < 0 || slot >= RoodGearSlots))
@@ -252,16 +252,20 @@ int Run(int argc, char** args) {
     const bool wasGearOpen = gearOpen;
     if (foreground) gearOpen = UpdateGearMenu(gearOpen, itemNames);
     const Uint64 now = SDL_GetTicksNS();
-    const auto ticks =
-        foreground && !gearOpen && !wasGearOpen ? clock.Advance(double(now - last) * 1e-9) : 0;
+    const auto ticks = foreground ? clock.Advance(double(now - last) * 1e-9) : 0;
     last = now;
     if (!foreground) {
       SDL_Delay(32);
       continue;
     }
+    // Targeting already stops combat. Keep ticking the game and its music
+    // while the gear menu owns input.
+    const bool gearCapturesInput = gearOpen || wasGearOpen;
     for (unsigned tick = 0; tick < ticks && !game.Finished(); ++tick) {
       VS::Core::SetLogTick(game.Ticks() + 1);
-      game.Tick(input.Update(), true);
+      auto pad = input.Update();
+      if (gearCapturesInput) pad = VS::Input::PadState{.analog = pad.analog};
+      game.Tick(pad, true);
       if (Platform_ConsumeQuitRequest()) return kQuitGameResult;
       PublishPanel();
     }
