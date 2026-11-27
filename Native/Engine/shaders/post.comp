@@ -1,0 +1,28 @@
+#version 450
+layout(local_size_x=8,local_size_y=8) in;
+layout(binding=0) uniform sampler2D source_;
+layout(binding=1,r32f) readonly uniform image2D depth_;
+layout(binding=2,rgba8) writeonly uniform image2D result_;
+layout(push_constant) uniform Push { ivec4 size; ivec4 flags; vec4 tuning; } pc;
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    if(any(greaterThanEqual(p,pc.size.xy))) return;
+    vec2 uv=(vec2(p)+.5)/vec2(pc.size.xy);
+    vec4 c=texture(source_,uv);
+    float z=imageLoad(depth_,p).r;
+    float focus=imageLoad(depth_,pc.size.xy/2).r;
+    float radius=0;
+    if((pc.flags.w&16)!=0&&z>0&&focus>0) radius=clamp(abs(1-focus/z)*4,0,4);
+    if((pc.flags.w&32)!=0) radius=max(radius,max(0,abs(uv.y-.5)-.18)*10);
+    vec3 bloom=vec3(0),blur=vec3(0); float count=0;
+    if(radius>0||(pc.flags.w&64)!=0)
+      for(int k=0;k<16;k++) {
+        float a=float(k)*2.39996323,r=sqrt((float(k)+.5)/16.0);
+        vec2 offset=vec2(cos(a),sin(a))*r;
+        blur+=texture(source_,uv+offset*radius/vec2(pc.size.xy)).rgb;
+        bloom+=max(texture(source_,uv+offset*8.0/vec2(pc.size.xy)).rgb-.7,vec3(0)); count++;
+      }
+    if(radius>0)c.rgb=blur/max(count,1);
+    if((pc.flags.w&64)!=0)c.rgb+=bloom/max(count,1)*.25;
+    imageStore(result_,p,vec4(c.rgb,c.a));
+}

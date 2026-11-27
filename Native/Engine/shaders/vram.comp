@@ -1,0 +1,24 @@
+#version 450
+layout(local_size_x=8, local_size_y=8) in;
+layout(std430, binding=0) buffer Vram { uint vram[]; };
+layout(std430, binding=1) buffer Transfer { uint data[]; };
+layout(push_constant) uniform Push { ivec4 size; ivec4 flags; ivec4 mapping; } pc;
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p, pc.size.xy))) return;
+    ivec2 at = (p + pc.size.zw) & ivec2(1023, 511);
+    int address = at.y * 1024 + at.x;
+    int offset = p.y * pc.size.x + p.x;
+    if (pc.flags.x == 0) {
+        data[offset] = vram[address];
+    } else if (pc.flags.x == 2) {
+        ivec2 offset_xy = ivec2(pc.flags.w & 65535, pc.flags.w >> 16);
+        ivec2 pixel = (p + offset_xy) * pc.mapping.xz / pc.mapping.yw;
+        vram[address] = data[pixel.y * pc.flags.y + pixel.x + pc.flags.z] & 65535u;
+    } else {
+        if (pc.flags.z != 0 && (vram[address] & 32768u) != 0) return;
+        uint color = pc.flags.x == 3 ? uint(pc.flags.w) : data[offset];
+        vram[address] = (color & 65535u) | uint(pc.flags.y);
+    }
+}

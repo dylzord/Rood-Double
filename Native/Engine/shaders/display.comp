@@ -1,0 +1,13 @@
+#version 450
+layout(local_size_x=8,local_size_y=8) in;
+layout(binding=0,rgba8) readonly uniform image2D source_;
+layout(binding=1,rgba8) writeonly uniform image2D target_;
+layout(push_constant) uniform Push { ivec4 size; ivec4 bounds; ivec4 offset; } pc;
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    if(any(greaterThanEqual(p,pc.size.xy))) return;
+    ivec2 s=p-pc.offset.xy;
+    vec4 c=vec4(0,0,0,1);
+    if(all(greaterThanEqual(s,pc.bounds.xy))&&all(lessThan(s,pc.bounds.zw))) c=imageLoad(source_,s);
+    imageStore(target_,p,vec4(c.rgb,1));
+}

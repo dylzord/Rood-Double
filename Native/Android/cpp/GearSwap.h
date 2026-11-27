@@ -1,0 +1,29 @@
+#pragma once
+
+#include "StatusPanel.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum RoodGearSlot { RoodWeapon, RoodShield, RoodRightArm, RoodLeftArm,
+                   RoodHead, RoodBody, RoodLegs, RoodAccessory, RoodGearSlots };
+enum RoodGearFlags { RoodEquipped = 1, RoodUpgrade = 2, RoodOutOfRange = 4,
+                     RoodOtherSlot = 8, RoodClearsOtherHand = 16 };
+enum { RoodMaxGearChoices = 100, RoodGearRatingCount = 4, RoodGearClassCount = 6 };
+
+typedef struct RoodGearChoice {
+  int index, itemId, flags, damage;
+  int ratings[RoodGearRatingCount];
+  int classes[RoodGearClassCount];
+  uint16_t name[RoodPanelNameUnits];
+} RoodGearChoice;
+
+int Rood_CanChangeGear(void);
+void Rood_ReadGearOverview(RoodGearChoice choices[RoodGearSlots]);
+int Rood_ListGear(int slot, RoodGearChoice choices[RoodMaxGearChoices]);
+int Rood_ChangeGear(int slot, int index);
+
+#ifdef __cplusplus
+}
+#endif

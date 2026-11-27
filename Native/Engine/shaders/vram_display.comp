@@ -1,0 +1,32 @@
+#version 450
+layout(local_size_x=8, local_size_y=8) in;
+layout(std430, binding=0) readonly buffer Vram { uint vram[]; };
+layout(binding=1, rgba8) writeonly uniform image2D output_;
+layout(push_constant) uniform Push { ivec4 size; ivec4 source; ivec4 viewport; } pc;
+
+uint word(int x, int y) {
+    return vram[(y & 511) * 1024 + (x & 1023)];
+}
+uint byte_at(int b, int y) {
+    return (word(pc.source.x + b/2, y) >> ((b & 1)*8)) & 255u;
+}
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p, pc.size.xy))) return;
+    ivec2 local = p - pc.viewport.xy;
+    uvec3 color = uvec3(0);
+    if (pc.size.w != 0 && all(greaterThanEqual(local, ivec2(0))) &&
+        all(lessThan(local, pc.viewport.zw))) {
+        ivec2 src = local * pc.source.zw / pc.viewport.zw;
+        int y = pc.source.y + src.y;
+        if (pc.size.z != 0) {
+            int b = src.x*3;
+            color = uvec3(byte_at(b+2, y), byte_at(b+1, y), byte_at(b, y));
+        } else {
+            uint packed = word(pc.source.x + src.x, y);
+            color = uvec3(packed & 31u, (packed >> 5) & 31u, (packed >> 10) & 31u);
+            color = (color << 3) | (color >> 2);
+        }
+    }
+    imageStore(output_, p, vec4(vec3(color) / 255.0, 1.0));
+}

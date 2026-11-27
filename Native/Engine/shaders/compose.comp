@@ -1,0 +1,22 @@
+#version 450
+layout(local_size_x=8,local_size_y=8) in;
+layout(binding=0,rgba16f) readonly uniform image2D albedo;
+layout(binding=1,rgba16f) readonly uniform image2D indirect_;
+layout(binding=2,rgba16f) readonly uniform image2D direct_;
+layout(binding=3,rgba16f) readonly uniform image2D haze_;
+layout(binding=4,rgba32f) readonly uniform image2D position_;
+layout(binding=5,rgba16f) writeonly uniform image2D output_;
+layout(push_constant) uniform Push { ivec4 size; ivec4 flags; vec4 tuning; } pc;
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    if(any(greaterThanEqual(p,pc.size.xy))) return;
+    vec3 base=imageLoad(albedo,p).rgb;
+    vec4 direct=imageLoad(direct_,p),haze=imageLoad(haze_,p);
+    vec3 indirect=imageLoad(indirect_,p).rgb;
+    // Preserve authored illumination as the ambient term, add indirect light
+    // without blurring the nearest-sampled game textures (rood-boi NRD contract).
+    vec3 c=base*(direct.a+direct.rgb+indirect*pc.tuning.y);
+    c=c*haze.a+haze.rgb;
+    c=mix(c,1-.25*exp(-(c-.75)/.25),step(.75,c));
+    imageStore(output_,p,vec4(c,imageLoad(position_,p).w));
+}

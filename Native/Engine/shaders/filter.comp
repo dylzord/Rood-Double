@@ -1,0 +1,30 @@
+#version 450
+layout(local_size_x=8,local_size_y=8) in;
+layout(binding=0,rgba16f) readonly uniform image2D source_;
+layout(binding=1,r32f) readonly uniform image2D depth_;
+layout(binding=2,rgba16f) readonly uniform image2D normal_;
+layout(binding=3,rgba16f) writeonly uniform image2D result_;
+layout(binding=4,rgba32f) readonly uniform image2D position_;
+layout(push_constant) uniform Push { ivec4 size; ivec4 flags; vec4 tuning; } pc;
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    if(any(greaterThanEqual(p,pc.size.xy))) return;
+    vec4 position=imageLoad(position_,p);
+    if(position.w<.5) { imageStore(result_,p,imageLoad(source_,p)); return; }
+    vec3 n=normalize(imageLoad(normal_,p).xyz);
+    vec4 sum=vec4(0); float total=0;
+    int stride=max(pc.size.z,1);
+    for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++) {
+        ivec2 q=clamp(p+ivec2(x,y)*stride,ivec2(0),pc.size.xy-1);
+        vec4 neighbor=imageLoad(position_,q);
+        if(neighbor.w<.5) continue;
+        // Raw view-depth differences reject neighbors on sloped floors. Use
+        // distance from the surface plane to smooth those surfaces while
+        // keeping separate walls, silhouettes and contact edges apart.
+        float separation=abs(dot(neighbor.xyz-position.xyz,n));
+        float w=exp(-float(x*x+y*y)*.3-separation/2.0);
+        w*=pow(max(dot(n,imageLoad(normal_,q).xyz),0),16);
+        sum+=imageLoad(source_,q)*w; total+=w;
+    }
+    imageStore(result_,p,total>0?sum/total:imageLoad(source_,p));
+}

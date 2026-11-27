@@ -1,0 +1,41 @@
+# Local staging, IDE settings, and build products
+/.rood-double-stage
+/.vscode/
+/.vs/
+/build/
+/release/
+/media-source/
+/Native/Android/art/rood-double-logo-concepts/
+__pycache__/
+*.apk
+*.apk.idsig
+*.apks
+*.aab
+*.log
+
+# Disc files, imported assets, and player saves
+/assets/
+/audio/
+/data/
+/disc/
+/disks/
+/Native/data/
+/saves/
+/SLUS-01040/
+/asset-import/
+/asset-previous/
+/*.zip
+files.tsv
+*.bin
+*.cue
+*.iso
+*.chd
+*.sav
+*.vssave
+
+# Local app signing keys
+*.keystore
+*.jks
+*.pfx
+*.pem
+*.key

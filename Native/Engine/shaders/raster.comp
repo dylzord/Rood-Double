@@ -1,0 +1,203 @@
+#version 450
+#ifndef RASTER_MOBILE
+#extension GL_EXT_shader_explicit_arithmetic_types_int64:require
+#endif
+// One invocation owns one pixel. Tile lists retain packet order, making PS1
+// blending/mask operations deterministic without atomics or fragment interlock.
+layout(local_size_x=8,local_size_y=8) in;
+struct Command { ivec4 v[3]; ivec4 clip; uvec4 state; ivec4 origin; ivec4 mapping; };
+layout(std430,binding=0) readonly buffer Commands { Command commands[]; };
+layout(std430,binding=1) readonly buffer Tiles { uvec2 tiles[]; };
+layout(std430,binding=2) readonly buffer Indices { uint indices[]; };
+layout(std430,binding=3) readonly buffer Sources { uint sources[]; };
+layout(std430,binding=4) writeonly buffer Pixels { uint pixels[]; };
+#ifdef RASTER_MOBILE
+layout(binding=5,rgba8) writeonly uniform image2D output_;
+#endif
+layout(push_constant) uniform Push { ivec4 size; ivec4 flags; vec4 tuning; } pc;
+const int dither[16]=int[16](-4,0,-3,1,2,-2,3,-1,-3,1,-4,0,3,-1,2,-2);
+ivec3 rgb(int c) { return ivec3(c&255,(c>>8)&255,(c>>16)&255); }
+ivec3 rgb15(uint c) { return ivec3(c&31,(c>>5)&31,(c>>10)&31); }
+uint pack15(ivec3 c) { return uint(c.r|(c.g<<5)|(c.b<<10)); }
+#ifdef RASTER_MOBILE
+#define EdgeInt int
+#define EdgeVec ivec3
+#else
+#define EdgeInt int64_t
+#define EdgeVec i64vec3
+#endif
+EdgeInt edge(ivec2 a,ivec2 b,ivec2 p) {
+    return EdgeInt(b.x-a.x)*(p.y-a.y)-EdgeInt(b.y-a.y)*(p.x-a.x);
+}
+int bias(ivec2 a,ivec2 b) { return (a.y==b.y&&b.x>a.x)||b.y<a.y?0:-1; }
+int interpolate(EdgeVec w,ivec3 a,EdgeInt area) {
+#ifdef RASTER_MOBILE
+    int q=int((dot(vec3(w),vec3(a))+float(area/2))/float(area));
+    // Compute the exact remainder modulo 2^32. The true remainder is
+    // bounded by the area even when the individual products overflow.
+    uvec3 terms=uvec3(w)*uvec3(a-ivec3(q));
+    int remainder=int(terms.x+terms.y+terms.z+uint(area/2));
+#else
+    int64_t n=w.x*a.x+w.y*a.y+w.z*a.z+area/2;
+    // Float gives an approximate quotient; integer remainder correction makes
+    // it exact while avoiding a software 64-bit division for every attribute.
+    int q=int(float(n)/float(area));
+    int64_t remainder=n-int64_t(q)*area;
+#endif
+    return q+(remainder<0?-1:remainder>=area?1:0);
+}
+ivec2 unmap(Command c,ivec2 point) {
+    return point*c.mapping.yw/c.mapping.xz;
+}
+uint sample_texture(Command c,ivec2 uv) {
+    ivec2 mask=ivec2(c.state.w&255,(c.state.w>>8)&255);
+    ivec2 offset=ivec2((c.state.w>>16)&255,c.state.w>>24);
+    uv=((uv&~mask)|(offset&mask))&255;
+    uint width=c.state.z,base=c.state.y,depth=(c.state.x>>12)&3;
+    if(depth>=2) return sources[base+uint(uv.y)*width+uint(uv.x)];
+    uint word=sources[base+uint(uv.y)*width+uint(uv.x)/(depth==0?4:2)];
+    uint index=depth==0?(word>>((uv.x&3)*4))&15:(word>>((uv.x&1)*8))&255;
+    return sources[uint(c.origin.z)+index];
+}
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    if(any(greaterThanEqual(p,pc.size.xy))) return;
+    uint value=0;
+    uvec2 list=tiles[(p.y/16)*((pc.size.x+15)/16)+p.x/16];
+    for(uint i=0;i<list.y;i++) {
+        Command c=commands[indices[list.x+i]];
+        if(any(lessThan(p,c.clip.xy))||any(greaterThan(p,c.clip.zw))) continue;
+        uint f=c.state.x,kind=(f>>8)&15;
+        ivec3 color=rgb(c.v[0].z);
+        ivec2 uv=ivec2(c.v[0].w<<16,c.v[0].w)>>16;
+        bool blend=(f&4)!=0;
+        uint top=0;
+#ifdef RASTER_MOBILE
+        const int hd_scale=8;
+        bool hd=(f&131072)!=0;
+        int alpha=255;
+#endif
+        if(kind==0) {
+            ivec4 a=c.v[0],b=c.v[1],d=c.v[2];
+#ifdef RASTER_MOBILE
+            ivec2 sample_at=p;
+#else
+            ivec2 sample_at=(f&65536)!=0?p*256+ivec2(128):p;
+#endif
+            EdgeInt area=edge(a.xy,b.xy,d.xy);
+            if(area==0) continue;
+            if(area<0) { ivec4 swap_=b;b=d;d=swap_;area=-area; }
+            EdgeVec w=EdgeVec(edge(b.xy,d.xy,sample_at),edge(d.xy,a.xy,sample_at),edge(a.xy,b.xy,sample_at));
+            if(w.x+bias(b.xy,d.xy)<0||w.y+bias(d.xy,a.xy)<0||w.z+bias(a.xy,b.xy)<0) continue;
+            if((f&2)!=0) {
+                ivec3 ca=rgb(a.z),cb=rgb(b.z),cd=rgb(d.z);
+                for(int k=0;k<3;k++) color[k]=interpolate(w,ivec3(ca[k],cb[k],cd[k]),area);
+            }
+            if((f&1)!=0) {
+                ivec2 ua=ivec2(a.w<<16,a.w)>>16,ub=ivec2(b.w<<16,b.w)>>16,ud=ivec2(d.w<<16,d.w)>>16;
+#ifdef RASTER_MOBILE
+                if(hd) {
+                    ua=ua*hd_scale+hd_scale/2;
+                    ub=ub*hd_scale+hd_scale/2;
+                    ud=ud*hd_scale+hd_scale/2;
+                }
+#endif
+                uv=ivec2(interpolate(w,ivec3(ua.x,ub.x,ud.x),area),interpolate(w,ivec3(ua.y,ub.y,ud.y),area));
+            }
+        } else if(kind==3) {
+            ivec2 delta=c.v[1].xy-c.v[0].xy;
+            int steps=max(abs(delta.x),abs(delta.y));
+            int axis=abs(delta.x)>=abs(delta.y)?0:1;
+            int s=(p[axis]-c.v[0][axis])*(delta[axis]>=0?1:-1);
+            if(s<0||s>steps) continue;
+            int minor=delta[1-axis];
+            int offset=(p[1-axis]-c.v[0][1-axis])*(minor>=0?1:-1);
+            // Determine whether the rounded line step lands on this pixel
+            // using the remainder interval, without per-pixel division.
+            if(steps>0) {
+                int remainder=abs(minor)*s+steps/2-offset*steps;
+                if(remainder<0||remainder>=steps) continue;
+            } else if(offset!=0) continue;
+            if((f&2)!=0&&steps>0) color+=(rgb(c.v[1].z)-color)*s/steps;
+        } else {
+            if(any(lessThan(p,c.v[0].xy))||any(greaterThanEqual(p,c.v[1].xy))) continue;
+            if(kind==6) { value&=65535;continue; }
+            if(kind==5) { value=sources[c.state.y+uint(p.y)*c.state.z+uint(p.x)];continue; }
+            if(kind==2) {
+                ivec2 at=p-ivec2(c.origin.w,0);
+#ifdef RASTER_MOBILE
+                // Inverse of the rounded-down block boundaries used by uploads.
+                at=((max(at,ivec2(0))+1)*c.mapping.yw-1)/c.mapping.xz;
+#else
+                at=unmap(c,at);
+#endif
+                at+=c.origin.xy-c.v[2].xy;
+                at=clamp(at,ivec2(0),ivec2(int(c.state.z)-1,c.v[2].z-1));
+                value=sources[c.state.y+uint(at.y)*c.state.z+uint(at.x)];
+                continue;
+            }
+            if(kind==4) {
+#ifdef RASTER_MOBILE
+                if(hd)
+                    uv=uv*hd_scale+(2*(p-c.v[0].xy)+1)*c.v[2].xy*hd_scale/
+                       (2*(c.v[1].xy-c.v[0].xy));
+                else
+#endif
+                    uv+=unmap(c,p-c.v[0].xy);
+            }
+        }
+        if((f&64)!=0&&(value&32768)!=0) continue;
+        if(kind==1) {
+            top=uint(c.v[0].z)&32768;
+            color=rgb15(uint(c.v[0].z));
+        } else {
+            if((f&1)!=0) {
+#ifdef RASTER_MOBILE
+                if(hd) {
+                    uint base=c.state.y;
+                    ivec2 start=ivec2(sources[base],sources[base+1]);
+                    ivec2 extent=ivec2(sources[base+2],sources[base+3]);
+                    ivec2 at=clamp(uv-start,ivec2(0),extent-1);
+                    uint texel=sources[base+4+uint(at.y*extent.x+at.x)];
+                    alpha=int(texel>>24);
+                    if(alpha==0) continue;
+                    top=alpha<=128?32768:0;
+                    blend=blend&&top!=0;
+                    alpha=top!=0?min(255,alpha*2):255;
+                    ivec3 texel_rgb=rgb(int(texel)).bgr;
+                    color=(f&8)!=0?texel_rgb:(texel_rgb*color)/128;
+                } else
+#endif
+                {
+                uint t=sample_texture(c,uv);
+                if(t==0) continue;
+                top=t&32768;
+                blend=blend&&top!=0;
+                color=(f&8)!=0?rgb15(t)*8:(rgb15(t)*color)/16;
+                }
+            }
+            if((f&16)!=0) {
+                ivec2 at=unmap(c,p-ivec2(c.origin.w,0))+c.origin.xy;
+                color+=dither[(at.y&3)*4+(at.x&3)];
+            }
+            color=clamp(color,ivec3(0),ivec3(255))/8;
+        }
+        if(blend) {
+            ivec3 old=rgb15(value);
+            uint mode=(f>>14)&3;
+            if(mode==0) color=(old+color)/2;
+            if(mode==1) color=min(ivec3(31),old+color);
+            if(mode==2) color=max(ivec3(0),old-color);
+            if(mode==3) color=min(ivec3(31),old+color/4);
+        }
+#ifdef RASTER_MOBILE
+        if(alpha!=255) color=(color*alpha+rgb15(value)*(255-alpha)+127)/255;
+#endif
+        value=pack15(color)|top|((f&32)!=0?32768:0)|((f&128)!=0?65536:0);
+    }
+    pixels[p.y*pc.size.x+p.x]=value;
+#ifdef RASTER_MOBILE
+    uvec3 v=uvec3(rgb15(value));
+    imageStore(output_,p,vec4(vec3((v<<3)|(v>>2))/255,1));
+#endif
+}

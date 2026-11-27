@@ -1,0 +1,14 @@
+#version 450
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430,binding=0) readonly buffer Pixels { uint pixels[]; };
+layout(binding=1,rgba8) uniform image2D output_;
+layout(push_constant) uniform Push { ivec4 size; ivec4 flags; vec4 tuning; } pc;
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    if(any(greaterThanEqual(p,pc.size.xy))) return;
+    uint c=pixels[p.y*pc.size.x+p.x];
+    if((c&65536)==0||imageLoad(output_,p).a<.5) {
+        uvec3 v=uvec3(c&31,(c>>5)&31,(c>>10)&31);
+        imageStore(output_,p,vec4(vec3((v<<3)|(v>>2))/255,1));
+    }
+}
