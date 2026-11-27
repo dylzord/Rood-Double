@@ -1,6 +1,6 @@
 # Rood Double
 
-**0.1.1 · Beta**
+**0.1.2 · Beta**
 
 ## Description
 
@@ -8,7 +8,7 @@
 
 ## Install and import game data
 
-Download `Rood-Double-0.1.1.apk` from the GitHub Releases page and install it on
+Download `Rood-Double-0.1.2.apk` from the GitHub Releases page and install it on
 your AYN Thor. Enable the lower screen and open Rood Double from the upper
 screen. Bring your own US copy of Vagrant Story (`SLUS-01040`) and choose one of
 the import methods below. The **Play** button becomes available when the
@@ -60,8 +60,9 @@ saves before uninstalling the app.
   damage, or touching the panel. Touching the panel, taking damage, or opening
   the Target tab restores standard brightness.
 - **Target** shows the highlighted enemy and limb, the enemy's HP, MP, Class,
-  and weaknesses, and Ashley's Risk. **Change Gear** lets you compare and
-  switch owned gear while the targeting sphere keeps combat paused.
+  and weaknesses, and Ashley's Risk. Press **R1** in the attack targeting
+  sphere or tap **Change Gear** on the Target tab to compare and switch owned
+  gear while combat is paused.
 
 ## Build from source
 
@@ -90,7 +91,7 @@ tools/meson-1.9.0-633807/meson.py
 Use a complete sfizz source archive with its submodules included. The
 build downloads and verifies the remaining media and HD UI dependencies.
 It writes a debug-signed APK to `build/rood-android/Rood-Double-debug.apk`.
-Pass `-NativeOnly` to build only the native game library. The 0.1.1 beta APK
+Pass `-NativeOnly` to build only the native game library. The 0.1.2 beta APK
 also uses debug signing.
 
 ## Credits

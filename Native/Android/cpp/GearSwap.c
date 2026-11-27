@@ -2,6 +2,7 @@
 
 #include "ActorAssets.h"
 #include "Actors/ActorRecord.h"
+#include "Actors/Animation.h"
 #include "Actors/WeaponModel.h"
 #include "Audio/Seq/Channel.h"
 #include "Battle/Abilities.h"
@@ -19,15 +20,21 @@
 #include "Menu/Framework/ActorPreview.h"
 #include "Menu/Inventory/Inventory.h"
 
-enum { AttackAction = 1, ReadyTargetRows = 19, NoTargetsInRange = 16, PlayerLimbs = 5 };
+enum { AttackAction = 1, ReadyTargetRows = 19, NoTargetsInRange = 16, PlayerLimbs = 5,
+       DrawAnimation = 109, SheatheAnimation = 110, AnimationTimeoutTicks = 180 };
 
-int Rood_CanChangeGear(void) {
+static int AttackSphereActive(void) {
   return Boot_isGameplayActive && Field_controlMode == 2 && Battle_actionFlowMode == 1 &&
          Battle_actionState && Battle_actionState->isPlayerAction &&
+         Battle_actionState->selection.primaryTarget.target.targetActor == 0 &&
          Battle_actionState->selection.actionId == AttackAction && Battle_targetSphere &&
-         (Battle_targetSelectionStep == ReadyTargetRows || Battle_targetSelectionStep == NoTargetsInRange) &&
          Battle_characterState && Battle_actors[0] == Battle_characterState &&
          Battle_characterState->stats && Actors_actorRecords[0];
+}
+
+int Rood_CanChangeGear(void) {
+  return AttackSphereActive() && (Battle_targetSelectionStep == ReadyTargetRows ||
+                                 Battle_targetSelectionStep == NoTargetsInRange);
 }
 
 static const Battle_TargetPreview* Highlight(void) {
@@ -264,19 +271,24 @@ static int SetAppearance(EquipmentAppearance appearance) {
 }
 
 static void RebuildAttackSphere(int actor, int limb) {
+  const short wireShape = Battle_targetSphere->wireShape;
+  const short phaseA = Battle_targetSphere->wirePhaseA;
+  const short phaseB = Battle_targetSphere->wirePhaseB;
+  const short phaseC = Battle_targetSphere->wirePhaseC;
   Battle_UpdateTargetSelectionHighlight(1);
   Battle_reuseSphereVolumes = 0;
   Battle_InitSphere();
   Battle_actionState->selectedPreview = Battle_actionState->cameraPreview = 255;
   Battle_InitializeActionTargeting(AttackAction);
+  // The new range takes effect immediately without replaying the opening effect.
+  Battle_targetSphere->wireShape = wireShape;
+  Battle_targetSphere->wirePhaseA = phaseA;
+  Battle_targetSphere->wirePhaseB = phaseB;
+  Battle_targetSphere->wirePhaseC = phaseC;
   Battle_FocusTargetPreview(actor, limb);
 }
 
-int Rood_ChangeGear(int slot, int index) {
-  if (!Rood_CanChangeGear() || Content_FindFreeActorAssetRequest() != 0 ||
-      slot < RoodWeapon || slot >= RoodGearSlots)
-    return 0;
-  if (index == EquippedGear(slot).index) return 1;
+static int ApplyGearChange(int slot, int index) {
   const Battle_TargetPreview* current = Highlight();
   const int actor = current ? current->actorId : -1;
   const int limb = current ? current->limb : -1;
@@ -333,4 +345,73 @@ int Rood_ChangeGear(int slot, int index) {
   }
   RebuildAttackSphere(actor, limb);
   return 1;
+}
+
+static int StartWeaponAnimation(Actors_ActorRecord* player, int drawn) {
+  const int animation = drawn ? DrawAnimation : SheatheAnimation;
+  u_short* frames = NULL;
+  if (!player->instance.isFrozen || player->animationLocked ||
+      !Actors_FindActorAnimationHeader(player, animation, &frames) || !frames || !*frames)
+    return 0;
+  Actors_SetActorWeaponDrawn(0, drawn, 0);
+  return player->animationId == animation;
+}
+
+static void RestoreDrawnPose(void) {
+  Actors_SetActorWeaponDrawn(0, 1, 2);
+  Menu_Framework_ResetAshleyEquipmentPose();
+}
+
+RoodGearChangeResult Rood_BeginGearChange(RoodGearChange* change, int slot, int index) {
+  if (!Rood_CanChangeGear() || Content_FindFreeActorAssetRequest() != 0 ||
+      slot < RoodWeapon || slot >= RoodGearSlots)
+    return RoodGearFailed;
+  if (index == EquippedGear(slot).index) return RoodGearEquipped;
+
+  Actors_ActorRecord* player = Actors_actorRecords[0];
+  if (slot == RoodWeapon ? !WeaponBlade(index) : slot == RoodShield && !Shield(index))
+    return RoodGearFailed;
+  if ((slot == RoodWeapon || slot == RoodShield) && player->modelId == 0 &&
+      player->instance.weaponDrawn) {
+    if (StartWeaponAnimation(player, 0)) {
+      *change = (RoodGearChange){.player = player, .slot = slot, .index = index,
+                                .ticksRemaining = AnimationTimeoutTicks};
+      return RoodGearChanging;
+    }
+    if (!player->instance.weaponDrawn) RestoreDrawnPose();
+  }
+
+  return ApplyGearChange(slot, index) ? RoodGearEquipped : RoodGearFailed;
+}
+
+RoodGearChangeResult Rood_AdvanceGearChange(RoodGearChange* change) {
+  Actors_ActorRecord* player = change->player;
+  const int animation = change->drawing ? DrawAnimation : SheatheAnimation;
+  if (!AttackSphereActive() || player != Actors_actorRecords[0]) {
+    if (Boot_isGameplayActive && player == Actors_actorRecords[0] &&
+        player->animationId == animation && Battle_characterState &&
+        (Battle_characterState->weaponDrawn & 1))
+      RestoreDrawnPose();
+    change->player = NULL;
+    return change->equippedResult;
+  }
+
+  if (player->animationId == animation && --change->ticksRemaining > 0)
+    return RoodGearChanging;
+
+  if (!change->drawing) {
+    if (Content_FindFreeActorAssetRequest() == 0 && ApplyGearChange(change->slot, change->index))
+      change->equippedResult = RoodGearEquipped;
+    if (StartWeaponAnimation(player, 1)) {
+      change->drawing = 1;
+      change->ticksRemaining = AnimationTimeoutTicks;
+      return RoodGearChanging;
+    }
+    RestoreDrawnPose();
+  } else if (player->animationId == animation) {
+    RestoreDrawnPose();
+  }
+
+  change->player = NULL;
+  return change->equippedResult;
 }

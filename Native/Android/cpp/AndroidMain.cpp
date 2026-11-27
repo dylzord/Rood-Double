@@ -45,12 +45,13 @@ std::mutex panelMutex;
 RoodPanelState panel{};
 
 enum GearCommandType { OpenGear = 1, ListSlot, EquipItem, CloseGear };
+enum GearViewState { GearChanging = -3, GearClosed = -2, GearOverview = -1 };
 struct GearCommand {
   int type, slot, index;
 };
 struct GearScreen {
   int revision = 0;
-  int slot = -2;  // -2 is closed, -1 is the equipment overview.
+  int slot = GearClosed;
   bool equipFailed = false;
   std::vector<RoodGearChoice> rows;
 };
@@ -68,29 +69,42 @@ void PublishGear(int slot, bool equipFailed,
 }
 
 // Runs on the same thread that owns the game, between game ticks.
-bool UpdateGearMenu(bool open, std::span<const VS::u8> itemNames) {
+bool UpdateGearMenu(bool open, RoodGearChange& change,
+                    std::span<const VS::u8> itemNames, bool openWithR1) {
   std::optional<GearCommand> command;
   {
     std::scoped_lock lock(gearMutex);
     command.swap(pendingGear);
   }
-  if (!lowerAttached.load() || (command && command->type == CloseGear)) {
-    if (open) PublishGear(-2, false);
-    return false;
+  const bool changing = change.player != nullptr;
+  if (changing) {
+    command = GearCommand{EquipItem, change.slot, change.index};
+  } else {
+    if (!command && openWithR1) command = GearCommand{OpenGear, 0, 0};
+    if ((open || command) &&
+        (!Rood_CanOpenGearMenu() || (command && command->type == CloseGear))) {
+      if (open) PublishGear(GearClosed, false);
+      return false;
+    }
+    if (!command) return open;
   }
-  if ((open || command) && !Rood_CanChangeGear()) {
-    if (open) PublishGear(-2, false);
-    return false;
-  }
-  if (!command) return open;
 
   const int slot = command->slot;
   if (command->type != OpenGear && (!open || slot < 0 || slot >= RoodGearSlots))
     return open;
-  if (command->type == EquipItem && Rood_ChangeGear(slot, command->index)) {
-    SDL_Log("Change Gear equipped slot %d, item %d", slot, command->index);
-    PublishGear(-2, false);
-    return false;
+  if (command->type == EquipItem) {
+    const auto result = changing ? Rood_AdvanceGearChange(&change)
+                                 : Rood_BeginGearChange(&change, slot, command->index);
+    if (result == RoodGearChanging) {
+      if (!changing) PublishGear(GearChanging, false);
+      return true;
+    }
+    if (result == RoodGearEquipped)
+      SDL_Log("Change Gear equipped slot %d, item %d", slot, command->index);
+    if (result == RoodGearEquipped || !Rood_CanOpenGearMenu()) {
+      PublishGear(GearClosed, false);
+      return false;
+    }
   }
   std::array<RoodGearChoice, RoodMaxGearChoices> rows;
   const bool overview = command->type == OpenGear;
@@ -104,7 +118,7 @@ bool UpdateGearMenu(bool open, std::span<const VS::u8> itemNames) {
       Rood_DecodePanelName(row.name,
           reinterpret_cast<const char*>(itemNames.data() + offset), nameBytes);
   }
-  PublishGear(overview ? -1 : slot, command->type == EquipItem,
+  PublishGear(overview ? GearOverview : slot, command->type == EquipItem,
               std::span(rows).first(count));
   return true;
 }
@@ -122,7 +136,7 @@ bool PlayerTookDamage(const int* previous, const int* current) {
 void PublishPanel() {
   RoodPanelState state;
   Rood_ReadStatusPanel(&state);
-  state.values[RoodPanelCanChangeGear] = Rood_CanChangeGear();
+  state.values[RoodPanelCanChangeGear] = Rood_CanOpenGearMenu();
   std::scoped_lock lock(panelMutex);
   // Carry a damage event across the Java panel's slower polling interval.
   state.values[RoodPanelDamageSerial] = static_cast<int>(
@@ -227,6 +241,7 @@ int Run(int argc, char** args) {
   bool visible = false;
   bool foreground = true;
   bool gearOpen = false;
+  RoodGearChange gearChange{};
   while (!game.Finished()) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
@@ -249,8 +264,6 @@ int Run(int argc, char** args) {
         fitPresentation();
       input.HandleEvent(event);
     }
-    const bool wasGearOpen = gearOpen;
-    if (foreground) gearOpen = UpdateGearMenu(gearOpen, itemNames);
     const Uint64 now = SDL_GetTicksNS();
     const auto ticks = foreground ? clock.Advance(double(now - last) * 1e-9) : 0;
     last = now;
@@ -258,13 +271,20 @@ int Run(int argc, char** args) {
       SDL_Delay(32);
       continue;
     }
-    // Targeting already stops combat. Keep ticking the game and its music
-    // while the gear menu owns input.
-    const bool gearCapturesInput = gearOpen || wasGearOpen;
     for (unsigned tick = 0; tick < ticks && !game.Finished(); ++tick) {
       VS::Core::SetLogTick(game.Ticks() + 1);
       auto pad = input.Update();
-      if (gearCapturesInput) pad = VS::Input::PadState{.analog = pad.analog};
+      const bool canOpenGear = Rood_CanOpenGearMenu();
+      const bool wasGearOpen = gearOpen;
+      const bool openWithR1 = canOpenGear && !gearOpen && (pad.pressed & VS::Input::R1);
+      gearOpen = UpdateGearMenu(gearOpen, gearChange, itemNames, openWithR1);
+      // Targeting already stops combat. Keep ticking the game and its music
+      // while the gear menu owns input.
+      if (gearOpen || wasGearOpen) {
+        pad = VS::Input::PadState{.analog = pad.analog};
+      } else if (canOpenGear) {
+        pad.held &= ~VS::Input::R1;
+      }
       game.Tick(pad, true);
       if (Platform_ConsumeQuitRequest()) return kQuitGameResult;
       PublishPanel();
@@ -321,6 +341,9 @@ int Run(int argc, char** args) {
 }  // namespace
 
 extern "C" int Rood_HudMoved() { return lowerAttached.load(); }
+extern "C" int Rood_CanOpenGearMenu() {
+  return lowerAttached.load() && Rood_CanChangeGear();
+}
 
 extern "C" JNIEXPORT void JNICALL
 Java_org_rooddouble_GameActivity_setLowerAttached(JNIEnv*, jclass,

@@ -21,6 +21,7 @@ import java.util.StringJoiner;
 final class GearView extends LinearLayout {
     static final int OPEN = 1, LIST = 2, EQUIP = 3, CLOSE = 4;
     static final int CLOSED = -2;
+    private static final int CHANGING = -3;
     private static final int CLASS_OFFSET = 7;
     static final int ROW_VALUES = CLASS_OFFSET + PanelView.CLASSES.length;
     private static final int EQUIPPED = 1, UPGRADE = 2, OUT_OF_RANGE = 4,
@@ -49,10 +50,12 @@ final class GearView extends LinearLayout {
         header.setGravity(Gravity.CENTER_VERTICAL);
         if (slot >= 0)
             header.addView(button("Back", () -> commands.send(OPEN, 0, 0)), new LayoutParams(dp(72), dp(42)));
-        TextView title = label(slot < 0 ? "Change Gear" : SLOTS[slot], 21, TEAL);
+        TextView title = label(slot == CHANGING ? "Changing gear…" :
+                slot < 0 ? "Change Gear" : SLOTS[slot], 21, TEAL);
         if (slot >= 0) title.setPadding(dp(12), 0, 0, 0);
         header.addView(title, new LayoutParams(0, -2, 1));
-        header.addView(button("Done", () -> commands.send(CLOSE, 0, 0)), new LayoutParams(dp(72), dp(42)));
+        if (slot != CHANGING)
+            header.addView(button("Done", () -> commands.send(CLOSE, 0, 0)), new LayoutParams(dp(72), dp(42)));
         addView(header, new LayoutParams(-1, dp(46)));
 
         if (failed) addView(label("Could not equip this item.", 14, GOLD));

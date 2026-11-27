@@ -323,13 +323,19 @@ void Field_UpdateCameraOrbitInput(void)
     if (Field_IsShoulderCameraActive()) {
         return;
     }
+    const unsigned shoulders = Input_previousButtons & (PADL1 | PADR1);
+#ifdef ROOD_ANDROID
+    const int orbit_right = 0;
+#else
+    const int orbit_right = shoulders == PADR1;
+#endif
     if (!native_orbit && Field_sphericalCamera.delta.yaw == 0) {
         if (!CAMERA_INPUT_LOCKED() && !Battle_TargetPagesUseShoulders()) {
-            if ((Input_previousButtons & (PADL1 | PADR1)) == PADR1) {
+            if (orbit_right) {
                 Field_sphericalCamera.delta.yaw = 1;
                 Field_sphericalCamera.delta.pitch =
                     (Field_sphericalCamera.values.yaw - 0x200) & ~0x1FF;
-            } else if ((Input_previousButtons & (PADL1 | PADR1)) == PADL1) {
+            } else if (shoulders == PADL1) {
                 Field_sphericalCamera.delta.yaw = 2;
                 Field_sphericalCamera.delta.pitch =
                     (Field_sphericalCamera.values.yaw + 0x200) & ~0x1FF;
@@ -342,7 +348,7 @@ void Field_UpdateCameraOrbitInput(void)
                 Field_sphericalCamera.delta.distance;
             if (Field_sphericalCamera.values.yaw
                 <= Field_sphericalCamera.delta.pitch + 0x78) {
-                if (((Input_previousButtons & (PADL1 | PADR1)) == PADR1)
+                if (orbit_right
                     && !CAMERA_INPUT_LOCKED() && !Battle_TargetPagesUseShoulders()) {
                     Field_sphericalCamera.delta.pitch =
                         (Field_sphericalCamera.delta.pitch - 0x200) & ~0x1FF;
@@ -368,7 +374,7 @@ void Field_UpdateCameraOrbitInput(void)
                 Field_sphericalCamera.delta.distance;
             if (Field_sphericalCamera.values.yaw
                 >= Field_sphericalCamera.delta.pitch - 0x78) {
-                if (((Input_previousButtons & (PADL1 | PADR1)) == PADL1)
+                if (shoulders == PADL1
                     && !CAMERA_INPUT_LOCKED() && !Battle_TargetPagesUseShoulders()) {
                     Field_sphericalCamera.delta.pitch =
                         (Field_sphericalCamera.delta.pitch + 0x200) & ~0x1FF;

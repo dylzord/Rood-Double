@@ -12,6 +12,10 @@
 #include "Core/Log.hpp"
 #include "Legacy/Psx.h"
 
+#ifdef ROOD_ANDROID
+#include "GearSwap.h"
+#endif
+
 extern "C" {
 #include "Battle/Action.h"
 #include "Battle/ActionFlow.h"
@@ -207,8 +211,11 @@ void Battle_DrawTargetPageHint(void) {
   if (pages.size() < 2 || Sphere() == nullptr) return;
   const auto info = Battle_GetTargetPageInfo();
   std::array<char, kHintBufferSize> text{};
-  std::snprintf(text.data(), text.size(), "L1  %d/%d  R1", info.page,
-                info.pages);
+  const char* format = "L1  %d/%d  R1";
+#ifdef ROOD_ANDROID
+  if (Rood_CanOpenGearMenu()) format = "L1  %d/%d";
+#endif
+  std::snprintf(text.data(), text.size(), format, info.page, info.pages);
   Render_DrawCompactTextColor(text.data(), vs_getXY_2(kHintX, kHintY),
                               kHintColor, nullptr);
 }

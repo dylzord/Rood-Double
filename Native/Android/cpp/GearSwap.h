@@ -20,9 +20,21 @@ typedef struct RoodGearChoice {
 } RoodGearChoice;
 
 int Rood_CanChangeGear(void);
+int Rood_CanOpenGearMenu(void);
 void Rood_ReadGearOverview(RoodGearChoice choices[RoodGearSlots]);
 int Rood_ListGear(int slot, RoodGearChoice choices[RoodMaxGearChoices]);
-int Rood_ChangeGear(int slot, int index);
+typedef enum RoodGearChangeResult {
+  RoodGearFailed, RoodGearEquipped, RoodGearChanging
+} RoodGearChangeResult;
+
+typedef struct RoodGearChange {
+  struct Actors_ActorRecord* player;
+  int slot, index, ticksRemaining, drawing;
+  RoodGearChangeResult equippedResult;
+} RoodGearChange;
+
+RoodGearChangeResult Rood_BeginGearChange(RoodGearChange* change, int slot, int index);
+RoodGearChangeResult Rood_AdvanceGearChange(RoodGearChange* change);
 
 #ifdef __cplusplus
 }

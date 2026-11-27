@@ -21,6 +21,8 @@ final class PanelView extends View {
     private static final int HP = 0, MP = 1, RISK = 2;
     private static final int PLAYING = 0, HAS_TARGET = 17, DAMAGE_SERIAL = 36;
     private static final int CAN_CHANGE_GEAR = 37;
+    private static final int CHANGE_GEAR_LEFT = 398, CHANGE_GEAR_RIGHT = 575;
+    private static final int CHANGE_GEAR_TOP = 463, CHANGE_GEAR_HEIGHT = 36;
     private static final long DIM_DELAY_MS = 5000;
     private static final String[] VITAL = {"HP", "MP", "RISK"};
     static final String[] CLASSES = {"HUMAN", "BEAST", "UNDEAD", "PHANTOM", "DRAGON", "EVIL"};
@@ -226,10 +228,16 @@ final class PanelView extends View {
         if (!art.vital(canvas, RISK, 122, 472, 17)) heading(canvas, "RISK", 122, 474, 14, false);
         number(canvas, Integer.toString(Math.max(0, values[5])), 230, 468, 25);
         boolean changeGear = values[CAN_CHANGE_GEAR] != 0;
-        meter(canvas, RISK, values[5], 100, 247, 477, changeGear ? 170 : 328);
+        int gaugeLeft = 247;
+        int gaugeRight = changeGear ? CHANGE_GEAR_LEFT - 13 : CHANGE_GEAR_RIGHT;
+        meter(canvas, RISK, values[5], 100, gaugeLeft, 477, gaugeRight - gaugeLeft);
         if (changeGear) {
-            frame(canvas, 430, 463, 145, 36, ACTIVE_EDGE, ACTIVE_START, ACTIVE_END);
-            heading(canvas, "CHANGE GEAR", 444, 475, 11, false);
+            frame(canvas, CHANGE_GEAR_LEFT, CHANGE_GEAR_TOP,
+                CHANGE_GEAR_RIGHT - CHANGE_GEAR_LEFT, CHANGE_GEAR_HEIGHT,
+                ACTIVE_EDGE, ACTIVE_START, ACTIVE_END);
+            frame(canvas, CHANGE_GEAR_LEFT + 14, CHANGE_GEAR_TOP + 7, 27, 22, EDGE, IDLE_START, IDLE_END);
+            text(canvas, "R1", CHANGE_GEAR_LEFT + 20, CHANGE_GEAR_TOP + 23, 14, INK);
+            heading(canvas, "CHANGE GEAR", CHANGE_GEAR_LEFT + 50, CHANGE_GEAR_TOP + 12, 11, false);
         }
         if (values[HAS_TARGET] == 0) {
             card(canvas, 28, 88, 564, 350);
@@ -306,7 +314,8 @@ final class PanelView extends View {
                 performClick();
                 invalidate();
             } else if (target && values[CAN_CHANGE_GEAR] != 0 &&
-                    x >= 430 && x <= 575 && y >= 463 && y <= 499) {
+                    x >= CHANGE_GEAR_LEFT && x <= CHANGE_GEAR_RIGHT &&
+                    y >= CHANGE_GEAR_TOP && y <= CHANGE_GEAR_TOP + CHANGE_GEAR_HEIGHT) {
                 performClick();
                 openGear.run();
             }
