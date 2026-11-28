@@ -6,12 +6,15 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ReplacementSpan;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -32,6 +35,8 @@ final class GearView extends LinearLayout {
     };
     private static final Typeface FONT = Typeface.create("sans-serif-condensed", Typeface.BOLD);
     private final PanelArt art;
+    private final LinearLayout rows;
+    private int selectedRow = -1;
 
     interface Commands {
         void send(int type, int slot, int index);
@@ -69,7 +74,7 @@ final class GearView extends LinearLayout {
 
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
-        LinearLayout rows = new LinearLayout(context);
+        rows = new LinearLayout(context);
         rows.setOrientation(VERTICAL);
         for (int i = 0; i < names.length; ++i) {
             int offset = i * ROW_VALUES;
@@ -99,6 +104,29 @@ final class GearView extends LinearLayout {
         }
         scroll.addView(rows, new ScrollView.LayoutParams(-1, -2));
         addView(scroll, new LayoutParams(-1, 0, 1));
+    }
+
+    void selectRow(int position) {
+        if (position == selectedRow || position < 0 || position >= rows.getChildCount()) return;
+        if (selectedRow >= 0) rows.getChildAt(selectedRow).setSelected(false);
+        selectedRow = position;
+        View row = rows.getChildAt(position);
+        row.setSelected(true);
+        Runnable revealRow = () -> {
+            if (selectedRow == position)
+                row.requestRectangleOnScreen(new Rect(0, 0, row.getWidth(), row.getHeight()), true);
+        };
+        if (row.isLaidOut()) {
+            revealRow.run();
+        } else {
+            row.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                @Override public void onLayoutChange(View view, int left, int top, int right, int bottom,
+                                                     int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                    view.removeOnLayoutChangeListener(this);
+                    view.post(revealRow);
+                }
+            });
+        }
     }
 
     private static String describeRatings(int slot, int[] fields, int start) {
@@ -213,9 +241,13 @@ final class GearView extends LinearLayout {
     private void addRow(LinearLayout list, LinearLayout row, boolean strong, Runnable action) {
         row.setMinimumHeight(dp(47));
         row.setPadding(dp(11), dp(4), dp(11), dp(4));
-        row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x4064d6cb),
+        StateListDrawable backgrounds = new StateListDrawable();
+        backgrounds.addState(new int[]{android.R.attr.state_selected},
+                surface(dp(2), TEAL, ACTIVE_START, ACTIVE_END, true));
+        backgrounds.addState(new int[]{},
                 surface(dp(1), strong ? GOLD : RULE, strong ? ACTIVE_START : CARD_TOP,
-                    strong ? ACTIVE_END : CARD_BOTTOM, true), null));
+                    strong ? ACTIVE_END : CARD_BOTTOM, true));
+        row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x4064d6cb), backgrounds, null));
         if (action != null) row.setOnClickListener(v -> action.run());
         LayoutParams dimensions = new LayoutParams(-1, -2);
         dimensions.topMargin = dp(4);

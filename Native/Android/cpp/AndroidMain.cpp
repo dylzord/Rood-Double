@@ -16,6 +16,7 @@
 
 #include "Audio/AudioDevice.hpp"
 #include "Boot/GameApp.hpp"
+#include "ComboHelper.hpp"
 #include "Content/DataStore.hpp"
 #include "Core/FrameClock.hpp"
 #include "Core/Log.hpp"
@@ -52,6 +53,7 @@ struct GearCommand {
 struct GearScreen {
   int revision = 0;
   int slot = GearClosed;
+  int selected = 0;
   bool equipFailed = false;
   std::vector<RoodGearChoice> rows;
 };
@@ -63,20 +65,46 @@ void PublishGear(int slot, bool equipFailed,
                  std::span<const RoodGearChoice> rows = {}) {
   std::scoped_lock lock(gearMutex);
   ++gearScreen.revision;
+  if (slot != gearScreen.slot)
+    gearScreen.selected = slot == GearOverview && gearScreen.slot >= 0 ? gearScreen.slot : 0;
+  gearScreen.selected = std::min(gearScreen.selected, std::max(0, static_cast<int>(rows.size()) - 1));
   gearScreen.slot = slot;
   gearScreen.equipFailed = equipFailed;
   gearScreen.rows.assign(rows.begin(), rows.end());
 }
 
+// Called with gearMutex held. Controller commands use the same paths as touch.
+std::optional<GearCommand> ReadGearControls(const VS::Input::PadState& pad) {
+  using namespace VS::Input;
+  const int slot = gearScreen.slot;
+  if (pad.pressed & Cross)
+    return GearCommand{slot >= 0 ? OpenGear : CloseGear, 0, 0};
+  if (gearScreen.rows.empty()) return std::nullopt;
+
+  const auto direction = pad.repeat & (Up | Down);
+  if (direction == Up || direction == Down) {
+    const int step = direction == Up ? -1 : 1;
+    gearScreen.selected = std::clamp(gearScreen.selected + step, 0,
+                                     static_cast<int>(gearScreen.rows.size()) - 1);
+  }
+  if (!(pad.pressed & Circle)) return std::nullopt;
+  if (slot == GearOverview) return GearCommand{ListSlot, gearScreen.selected, 0};
+  const auto& row = gearScreen.rows[gearScreen.selected];
+  if (row.flags & (RoodEquipped | RoodOtherSlot)) return std::nullopt;
+  return GearCommand{EquipItem, slot, row.index};
+}
+
 // Runs on the same thread that owns the game, between game ticks.
 bool UpdateGearMenu(bool open, RoodGearChange& change,
-                    std::span<const VS::u8> itemNames, bool openWithR1) {
+                    std::span<const VS::u8> itemNames, bool openWithR1,
+                    const VS::Input::PadState& controls) {
+  const bool changing = change.player != nullptr;
   std::optional<GearCommand> command;
   {
     std::scoped_lock lock(gearMutex);
     command.swap(pendingGear);
+    if (!command && open && !changing) command = ReadGearControls(controls);
   }
-  const bool changing = change.player != nullptr;
   if (changing) {
     command = GearCommand{EquipItem, change.slot, change.index};
   } else {
@@ -164,7 +192,10 @@ int Run(int argc, char** args) {
   Items_enemyDropsAlways = enabled(5);
   Field_SetConvenienceOptions(enabled(6), enabled(7));
   Items_SetGuaranteedWeaponClassGrowth(enabled(8));
-  Battle_SetEasierChains(argc == 11 && enabled(10));
+  Battle_SetEasierChains(argc >= 11 && enabled(10));
+  const bool comboHelper = argc >= 12 && enabled(11);
+  VS::Android::ComboHelper::Initialize(comboHelper ? std::span<const VS::u8>(itemNames)
+                                                   : std::span<const VS::u8>{});
   if (!Items_SetLuckyDrops(enabled(9)))
     throw std::runtime_error("Lucky Drops could not load equipment data");
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD))
@@ -233,6 +264,8 @@ int Run(int argc, char** args) {
     ~CloseMovie() { Movie_PlayerClose(); }
   } closeMovie;
   VS::Input::InputSystem input;
+  VS::Input::InputSystem gearInput;
+  VS::u32 gearCapturedButtons = 0;
   VS::Game::GameApp game({nullptr, std::filesystem::path(args[2])});
   VS::Core::FrameClock clock;
   Uint64 last = SDL_GetTicksNS();
@@ -274,20 +307,30 @@ int Run(int argc, char** args) {
     for (unsigned tick = 0; tick < ticks && !game.Finished(); ++tick) {
       VS::Core::SetLogTick(game.Ticks() + 1);
       auto pad = input.Update();
+      auto gearButtons = pad.held & (VS::Input::Up | VS::Input::Down |
+                                    VS::Input::Circle | VS::Input::Cross);
+      if (pad.analog && pad.sticks.ly < 64) gearButtons |= VS::Input::Up;
+      if (pad.analog && pad.sticks.ly >= 192) gearButtons |= VS::Input::Down;
+      gearInput.Step(gearButtons, 1);
       const bool canOpenGear = Rood_CanOpenGearMenu();
       const bool wasGearOpen = gearOpen;
       const bool openWithR1 = canOpenGear && !gearOpen && (pad.pressed & VS::Input::R1);
-      gearOpen = UpdateGearMenu(gearOpen, gearChange, itemNames, openWithR1);
+      gearOpen = UpdateGearMenu(gearOpen, gearChange, itemNames, openWithR1, gearInput.State());
       // Targeting already stops combat. Keep ticking the game and its music
       // while the gear menu owns input.
       if (gearOpen || wasGearOpen) {
+        gearCapturedButtons = pad.held;
         pad = VS::Input::PadState{.analog = pad.analog};
-      } else if (canOpenGear) {
-        pad.held &= ~VS::Input::R1;
+      } else {
+        // Releasing a menu button must precede reusing it in the sphere.
+        gearCapturedButtons &= pad.held;
+        pad.held &= ~gearCapturedButtons;
+        if (canOpenGear) pad.held &= ~VS::Input::R1;
       }
       game.Tick(pad, true);
       if (Platform_ConsumeQuitRequest()) return kQuitGameResult;
       PublishPanel();
+      if (comboHelper) VS::Android::ComboHelper::Update(lowerAttached.load());
     }
     VS::Android::HdUi::DecodePending();
     if (gpu) {
@@ -364,11 +407,17 @@ extern "C" JNIEXPORT jobjectArray JNICALL
 Java_org_rooddouble_GameActivity_readGear(JNIEnv* env, jclass, jint revision,
                                           jintArray meta, jintArray rowData) {
   GearScreen state;
+  jint info[4];
   {
     std::scoped_lock lock(gearMutex);
-    if (revision == gearScreen.revision) return nullptr;
-    state = gearScreen;
+    info[0] = gearScreen.revision;
+    info[1] = gearScreen.slot;
+    info[2] = gearScreen.equipFailed;
+    info[3] = gearScreen.selected;
+    if (revision != gearScreen.revision) state = gearScreen;
   }
+  env->SetIntArrayRegion(meta, 0, 4, info);
+  if (revision == info[0]) return nullptr;
   const auto count = static_cast<jsize>(state.rows.size());
   auto stringClass = env->FindClass("java/lang/String");
   if (!stringClass) return nullptr;
@@ -391,8 +440,6 @@ Java_org_rooddouble_GameActivity_readGear(JNIEnv* env, jclass, jint revision,
     env->SetObjectArrayElement(labels, i, name);
     env->DeleteLocalRef(name);
   }
-  const jint info[] = {state.revision, state.slot, state.equipFailed};
-  env->SetIntArrayRegion(meta, 0, 3, info);
   env->SetIntArrayRegion(rowData, 0, count * rowWidth, values.data());
   return labels;
 }
@@ -426,7 +473,7 @@ Java_org_rooddouble_GameActivity_readPanel(JNIEnv* env, jclass,
 }
 
 int main(int argc, char** argv) {
-  if (argc != 10 && argc != 11) return 1;
+  if (argc < 10 || argc > 12) return 1;
   try {
     return Run(argc, argv);
   } catch (const std::exception& error) {

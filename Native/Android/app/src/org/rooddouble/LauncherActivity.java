@@ -31,7 +31,9 @@ import java.io.File;
 
 public final class LauncherActivity extends Activity {
     static final String[] OPTIONS = {"Widescreen 3D", "Always drop loot", "Save anywhere",
-        "Workshop anywhere", "Guaranteed weapon class growth", "Lucky drops", "Easier Chains"};
+        "Workshop anywhere", "Guaranteed weapon class growth", "Lucky drops", "Easier Chains",
+        "Combo Helper"};
+    private static final int COMBO_HELPER = 7;
     static final int[] DROP_VALUES = {100, 150, 200, 300, 500, 1000};
     private static final int IMPORT_ZIP = 10, PLAY = 11, PICK_CUE = 12, PICK_BIN = 13;
     private static final Typeface LABEL = Typeface.create("sans-serif-condensed", Typeface.BOLD);
@@ -103,10 +105,10 @@ public final class LauncherActivity extends Activity {
             String[] args = new String[3 + OPTIONS.length];
             args[0] = new File(getFilesDir(), "assets").getAbsolutePath();
             args[1] = new File(getFilesDir(), "saves").getAbsolutePath();
-            args[2] = settings.getBoolean("option0", true) ? "1" : "0";
+            args[2] = optionEnabled(0) ? "1" : "0";
             args[3] = Integer.toString(DROP_VALUES[dropIndex()]);
             for (int i = 1; i < OPTIONS.length; ++i)
-                args[3 + i] = settings.getBoolean("option" + i, false) ? "1" : "0";
+                args[3 + i] = optionEnabled(i) ? "1" : "0";
             Intent game = new Intent(this, GameActivity.class).putExtra("settings", args);
             startActivityForResult(game, PLAY,
                 ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle());
@@ -142,6 +144,7 @@ public final class LauncherActivity extends Activity {
         addCheck(graphics, 5);
         for (int i = 2; i <= 4; ++i) addCheck(gameplay, i);
         addCheck(gameplay, 6);
+        addCheck(gameplay, COMBO_HELPER);
     }
 
     @Override protected void onStart() {
@@ -246,6 +249,10 @@ public final class LauncherActivity extends Activity {
         }
     }
 
+    private boolean optionEnabled(int index) {
+        return settings.getBoolean("option" + index, index == 0 || index == COMBO_HELPER);
+    }
+
     private CheckBox addCheck(LinearLayout layout, int index) {
         final String key = "option" + index;
         CheckBox option = new CheckBox(this);
@@ -260,7 +267,7 @@ public final class LauncherActivity extends Activity {
         focus.addState(new int[]{android.R.attr.state_focused}, surface(dp(1), GOLD, IDLE_START, IDLE_END, true));
         focus.addState(new int[]{}, surface(0, Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT, false));
         option.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3064d6cb), focus, null));
-        option.setChecked(settings.getBoolean(key, index == 0));
+        option.setChecked(optionEnabled(index));
         option.setOnCheckedChangeListener((v, checked) -> settings.edit().putBoolean(key, checked).apply());
         layout.addView(option, new LinearLayout.LayoutParams(-1, -2));
         return option;

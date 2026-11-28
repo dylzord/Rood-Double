@@ -60,7 +60,7 @@ add_custom_command(
 add_library(rood SHARED ${ROOD_SOURCES}
     "${shader_dir}/vk_shaders.h" "${shader_dir}/vk_shaders_digest.h"
     cpp/AndroidMain.cpp cpp/GameFiber.cpp cpp/Fiber.S cpp/HdUi.cpp cpp/Platform.cpp
-    cpp/StatusPanel.c cpp/GearSwap.c cpp/DiscImport.cpp)
+    cpp/StatusPanel.c cpp/GearSwap.c cpp/ComboHelper.cpp cpp/DiscImport.cpp)
 target_include_directories(rood PRIVATE cpp "${shader_dir}"
     "${ROOD_JSON}/single_include"
     "${ROOD_SFIZZ}/external/st_audiofile/thirdparty/dr_libs" "${ROOD_DAV1D}/include"

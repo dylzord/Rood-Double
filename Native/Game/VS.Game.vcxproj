@@ -2220,6 +2220,7 @@
     <ClInclude Include="include\Items\KeyItems.h" />
     <ClInclude Include="include\Items\LegacyInventory.h" />
     <ClInclude Include="include\Items\Loadout.h" />
+    <ClInclude Include="include\Items\BladeFamilies.hpp" />
     <ClInclude Include="include\Items\LuckyDrops.h" />
     <ClInclude Include="include\Items\LuckyDrops.hpp" />
     <ClInclude Include="include\Items\WeaponTraining.h" />

@@ -7,6 +7,7 @@
 #include <optional>
 
 #include "Content/DataStore.hpp"
+#include "Items/BladeFamilies.hpp"
 #include "Legacy/Psx.h"
 
 extern "C" {
@@ -115,8 +116,10 @@ void ImproveWeapon(Items_LootedWeapon& weapon, int tier_roll,
     return;
   const auto& old = catalog->blades[blade.id];
   if (old[0] != blade.id || old[2] != blade.category) return;
-  const int id = HigherTier(catalog->blades, blade.id, blade.category,
-                            TierIncrease(tier_roll));
+  const auto family = Items::FindBladeFamily(blade.id);
+  if (family.first == 0) return;
+  const int increase = std::min(TierIncrease(tier_roll), family.end - blade.id - 1);
+  const int id = HigherTier(catalog->blades, blade.id, blade.category, increase);
   const int material = material_roll == 0 ? kDamascus : blade.material;
   const auto& next = catalog->blades[id];
   UpdateStats(blade, Signed(old[8]), Signed(old[9]), Signed(old[10]),

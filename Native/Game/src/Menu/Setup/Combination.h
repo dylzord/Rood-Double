@@ -28,6 +28,18 @@ typedef struct Menu_Setup_SydHeader {
 } Menu_Setup_SydHeader;
 _Static_assert(sizeof(Menu_Setup_SydHeader) == 0xC, "Menu_Setup_SydHeader must keep its PS1 layout");
 
+typedef enum Menu_Setup_CombinationKind {
+    Menu_Setup_CombineNone, Menu_Setup_CombineBlade, Menu_Setup_CombineShield, Menu_Setup_CombineArmor
+} Menu_Setup_CombinationKind;
+
+typedef struct Menu_Setup_CombinationIngredient {
+    int id, category, material;
+} Menu_Setup_CombinationIngredient;
+
+typedef struct Menu_Setup_CombinationResult {
+    u_char id, material;
+} Menu_Setup_CombinationResult;
+
 #endif // VS_MENU_SETUP_COMBINATION_H_TYPES
 
 #if !defined(VS_TYPES_ONLY) && !defined(VS_MENU_SETUP_COMBINATION_H_DECLS)
@@ -75,6 +87,10 @@ void Menu_Setup_SetCombinationArmorRow(
 int Menu_Setup_UpdateArmorCombination(int initialize_armor_combination);
 int Menu_Setup_CountCombinationIngredients(int category);
 int Menu_Setup_UpdateCombinationCategory(int initialize_combination_category);
+Menu_Setup_CombinationKind Menu_Setup_ActiveCombination(void);
+Menu_Setup_CombinationResult Menu_Setup_LookupCombination(Menu_Setup_CombinationKind kind,
+    const char* combinations, const char* materials, Menu_Setup_CombinationIngredient first,
+    Menu_Setup_CombinationIngredient second);
 void Menu_Setup_CombineClassOrAffinityValues(signed char* first, signed char* second,
     signed char* result, int materialsDifferent, int setAffinities);
 void Menu_Setup_CombinePhysicalTypeValues(

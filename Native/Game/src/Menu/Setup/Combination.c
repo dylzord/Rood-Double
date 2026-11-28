@@ -88,6 +88,7 @@ Menu_Setup_CombinedArmorRecord* Menu_Setup_shieldCombinationInitData;
 
 // decomp: _sydData (_sydData@src/MENU/MENUC.PRG/168.c)
 void* Menu_Setup_sydData = NULL;
+static Menu_Setup_CombinationKind activeCombination = Menu_Setup_CombineNone;
 
 // decomp: local static of _loadSyd, at file scope so the module reset reaches it
 static int Menu_Setup_loadCombinationRecipesSydLbas[] = { VS_BLADE_SYD_LBA, VS_SHIELD_SYD_LBA, VS_ARMOR_SYD_LBA };
@@ -1818,6 +1819,7 @@ int Menu_Setup_UpdateCombinationCategory(int initialize_combination_category)
     int saved_cursor_memory;
 
     if (initialize_combination_category != 0) {
+        activeCombination = Menu_Setup_CombineNone;
         Menu_Setup_combinationCategoryForceNoCursorMemory = 1;
         Menu_Framework_FlyOutRowsAndHoistSelection(5, 1);
         Menu_Setup_combinationCategoryState = 0;
@@ -1869,8 +1871,10 @@ int Menu_Setup_UpdateCombinationCategory(int initialize_combination_category)
     case 3:
     case 4:
         if (Menu_Setup_LoadCombinationRecipes(0) != 0) {
+            activeCombination = Menu_Setup_combinationCategoryState - 1;
             i = Menu_Setup_combineMenus[Menu_Setup_combinationCategoryState - 2](0);
             if (i != 0) {
+                activeCombination = Menu_Setup_CombineNone;
                 Core_Memory_FreeFromHighEnd(Menu_Setup_sydData);
                 Menu_Setup_sydData = NULL;
                 if (i == -1) {
@@ -1891,6 +1895,11 @@ int Menu_Setup_UpdateCombinationCategory(int initialize_combination_category)
         break;
     }
     return 0;
+}
+
+Menu_Setup_CombinationKind Menu_Setup_ActiveCombination(void)
+{
+    return activeCombination;
 }
 
 // decomp: MENUC.PRG _setClassAffinities (src/MENU/MENUC.PRG/168.c:4759)
@@ -2040,6 +2049,33 @@ void Menu_Setup_CombinePhysicalTypeValues(
     }
 }
 
+Menu_Setup_CombinationResult Menu_Setup_LookupCombination(Menu_Setup_CombinationKind kind,
+    const char* combinations, const char* materials, Menu_Setup_CombinationIngredient first,
+    Menu_Setup_CombinationIngredient second)
+{
+    int item_index;
+    int material_index;
+    switch (kind) {
+    case Menu_Setup_CombineBlade:
+        item_index = first.id * 96 + second.id;
+        material_index = (first.material - 3) * 500 + first.category * 50
+            + (second.material - 3) * 10 + second.category;
+        break;
+    case Menu_Setup_CombineShield:
+        item_index = first.id * 17 + second.id;
+        material_index = first.material * 8 + second.material;
+        break;
+    case Menu_Setup_CombineArmor:
+        item_index = (first.id - 16) * 65 + second.id - 16;
+        material_index = first.material * 128 + (first.category - 2) * 32
+            + second.material * 4 + second.category - 2;
+        break;
+    default:
+        return (Menu_Setup_CombinationResult){0, 0};
+    }
+    return (Menu_Setup_CombinationResult){combinations[item_index], materials[material_index]};
+}
+
 // decomp: MENUC.PRG _combineBlades (src/MENU/MENUC.PRG/168.c:4934)
 Items_InventoryBlade* Menu_Setup_BuildCombinedBlade(Items_InventoryBlade* first,
     Items_InventoryBlade* second, Items_InventoryBlade* result, void* sydData)
@@ -2066,9 +2102,12 @@ Items_InventoryBlade* Menu_Setup_BuildCombinedBlade(Items_InventoryBlade* first,
 
     Core_Memory_CopyAlignedWords(result, first, sizeof *result);
 
-    result->material = Menu_Setup_materialResults[(first->material - 3) * 500 + first->category * 50
-                                        + (second->material - 3) * 10 + second->category];
-    result->subId = Menu_Setup_combinationResults[(first->id * 96) + second->id];
+    Menu_Setup_CombinationResult recipe = Menu_Setup_LookupCombination(Menu_Setup_CombineBlade,
+        Menu_Setup_combinationResults, Menu_Setup_materialResults,
+        (Menu_Setup_CombinationIngredient){first->id, first->category, first->material},
+        (Menu_Setup_CombinationIngredient){second->id, second->category, second->material});
+    result->material = recipe.material;
+    result->subId = recipe.id;
     result->id = result->subId;
     info = Menu_Setup_bladeCombinationInitData + (result->id * 16);
     result->wepId = info->wepId;
@@ -2110,8 +2149,12 @@ Items_InventoryArmor* Menu_Setup_BuildCombinedShield(Items_InventoryArmor* first
 
     Core_Memory_CopyAlignedWords(result, first, sizeof *result);
 
-    result->material = Menu_Setup_materialResults[(first->material * 8) + second->material];
-    result->subId = Menu_Setup_combinationResults[(first->subId * 17) + second->subId];
+    Menu_Setup_CombinationResult recipe = Menu_Setup_LookupCombination(Menu_Setup_CombineShield,
+        Menu_Setup_combinationResults, Menu_Setup_materialResults,
+        (Menu_Setup_CombinationIngredient){first->subId, first->category, first->material},
+        (Menu_Setup_CombinationIngredient){second->subId, second->category, second->material});
+    result->material = recipe.material;
+    result->subId = recipe.id;
     result->id = result->subId + 126;
     info = &Menu_Setup_shieldCombinationInitData[result->subId];
     result->wepId = info->wepId;
@@ -2150,9 +2193,12 @@ Items_InventoryArmor* Menu_Setup_BuildCombinedArmor(Items_InventoryArmor* first,
 
     Core_Memory_CopyAlignedWords(result, first, sizeof *result);
 
-    result->material = Menu_Setup_materialResults[first->material * 128 + (first->category - 2) * 32
-                                        + second->material * 4 + (second->category - 2)];
-    result->subId = Menu_Setup_combinationResults[(first->subId - 16) * 65 + (second->subId - 16)];
+    Menu_Setup_CombinationResult recipe = Menu_Setup_LookupCombination(Menu_Setup_CombineArmor,
+        Menu_Setup_combinationResults, Menu_Setup_materialResults,
+        (Menu_Setup_CombinationIngredient){first->subId, first->category, first->material},
+        (Menu_Setup_CombinationIngredient){second->subId, second->category, second->material});
+    result->material = recipe.material;
+    result->subId = recipe.id;
     result->id = result->subId + 126;
     info = &Menu_Setup_combinationInitData[result->subId];
     result->category = info->category;
@@ -2178,6 +2224,7 @@ Items_InventoryArmor* Menu_Setup_BuildCombinedArmor(Items_InventoryArmor* first,
 // MENUC.PRG reloads restore these statics' initial values (PORTING_WATCHLIST.md §1).
 void Menu_Setup_Combination_ResetMenucStatics(void)
 {
+    activeCombination = Menu_Setup_CombineNone;
     {
         static const void* initial = NULL;
         memcpy((void*)&Menu_Setup_sydData, &initial, sizeof Menu_Setup_sydData);

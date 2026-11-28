@@ -70,6 +70,15 @@ final class PanelView extends View {
         invalidate();
     }
 
+    void showAshleyAfterCombo() {
+        target = false;
+        manual = true;
+        touching = false;
+        dimmed = dimEnabled && values[PLAYING] != 0;
+        lastActivity = SystemClock.uptimeMillis() - DIM_DELAY_MS;
+        invalidate();
+    }
+
     PanelArt art() { return art; }
 
     void update(int[] next, String nextTargetName, String nextLimbName) {

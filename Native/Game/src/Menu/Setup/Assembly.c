@@ -163,6 +163,7 @@ void Menu_Setup_AssembleWeapon(int bladeIndex, int gripIndex, int gemInfo)
     }
 
     weaponIndex = Menu_Setup_combiningItem + 1;
+    weapon->index = weaponIndex;
     blade->assembledWeaponIndex = weaponIndex;
     grip->assembledWeaponIndex = weaponIndex;
 

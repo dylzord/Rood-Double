@@ -2271,6 +2271,9 @@
     <ClInclude Include="include\Items\Loadout.h">
       <Filter>include\Items</Filter>
     </ClInclude>
+    <ClInclude Include="include\Items\BladeFamilies.hpp">
+      <Filter>include\Items</Filter>
+    </ClInclude>
     <ClInclude Include="include\Items\LuckyDrops.h">
       <Filter>include\Items</Filter>
     </ClInclude>

@@ -23,16 +23,20 @@ public final class GameActivity extends SDLActivity implements DisplayManager.Di
     private FrameLayout lowerLayout;
     private GearView gear;
     private int gearRevision = -1;
+    private ComboView combo;
+    private int comboRevision = -1;
     private int displayId = -1;
     private boolean active;
     private volatile boolean quitGame;
     private final String[] targetLabels = new String[2];
-    private final int[] gearMeta = new int[3];
+    private final int[] gearMeta = new int[4];
     private final int[] gearRows = new int[100 * GearView.ROW_VALUES];
+    private final String[] comboItemNames = new String[ComboView.ITEM_COUNT];
     private static native void setLowerAttached(boolean shown);
     private static native int[] readPanel(String[] targetLabels);
     private static native void gearCommand(int type, int slot, int index);
     private static native String[] readGear(int revision, int[] meta, int[] rows);
+    private static native int[] readCombo(int revision, String[] itemNames);
     @Override protected String[] getLibraries() { return new String[]{"rood"}; }
     @Override protected String[] getArguments() { return getIntent().getStringArrayExtra("settings"); }
 
@@ -57,13 +61,17 @@ public final class GameActivity extends SDLActivity implements DisplayManager.Di
             int[] values = readPanel(targetLabels);
             panel.update(values, targetLabels[0], targetLabels[1]);
             updateGearMenu();
-            handler.postDelayed(this, 100);
+            updateComboHelper();
+            handler.postDelayed(this, gear == null ? 100 : 33);
         }
     };
 
     private void updateGearMenu() {
         String[] names = readGear(gearRevision, gearMeta, gearRows);
-        if (names == null) return;
+        if (names == null) {
+            if (gear != null) gear.selectRow(gearMeta[3]);
+            return;
+        }
         gearRevision = gearMeta[0];
         if (gear != null) lowerLayout.removeView(gear);
         if (gearMeta[1] == GearView.CLOSED) {
@@ -74,6 +82,28 @@ public final class GameActivity extends SDLActivity implements DisplayManager.Di
         gear = new GearView(lowerLayout.getContext(), panel.art(), gearMeta[1], gearMeta[2] != 0,
                 names, gearRows, GameActivity::gearCommand);
         lowerLayout.addView(gear);
+        gear.selectRow(gearMeta[3]);
+    }
+
+    private void updateComboHelper() {
+        int[] rows = readCombo(comboRevision, comboItemNames);
+        if (rows == null) return;
+        comboRevision = rows[0];
+        if (rows[1] == 0) {
+            if (combo != null) {
+                lowerLayout.removeView(combo);
+                combo = null;
+                panel.showAshleyAfterCombo();
+                panel.setVisibility(View.VISIBLE);
+            }
+            return;
+        }
+        if (combo == null) {
+            combo = new ComboView(lowerLayout.getContext(), comboItemNames);
+            panel.setVisibility(View.INVISIBLE);
+            lowerLayout.addView(combo);
+        }
+        combo.update(rows);
     }
 
     @Override public void onCreate(Bundle saved) {
@@ -114,6 +144,8 @@ public final class GameActivity extends SDLActivity implements DisplayManager.Di
         lowerLayout = null;
         gear = null;
         gearRevision = -1;
+        combo = null;
+        comboRevision = -1;
         lower = null;
         displayId = -1;
     }

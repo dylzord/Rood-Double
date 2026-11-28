@@ -1,6 +1,6 @@
 # Rood Double
 
-**0.1.2 · Beta**
+**0.1.3 · Beta**
 
 ## Description
 
@@ -8,7 +8,7 @@
 
 ## Install and import game data
 
-Download `Rood-Double-0.1.2.apk` from the GitHub Releases page and install it on
+Download `Rood-Double-0.1.3.apk` from the GitHub Releases page and install it on
 your AYN Thor. Enable the lower screen and open Rood Double from the upper
 screen. Bring your own US copy of Vagrant Story (`SLUS-01040`) and choose one of
 the import methods below. The **Play** button becomes available when the
@@ -52,6 +52,7 @@ saves before uninstalling the app.
 | Guaranteed weapon class growth | Guarantees an increase in the matching enemy Class rating when Ashley lands an eligible hit with his weapon and the rating has room to grow. |
 | Easier Chains | Doubles the input window for chain attacks. Off by default, which uses the original timing. |
 | Lucky drops | Gives eligible equipment drops a chance to rise one or two tiers when a higher tier exists, with a separate chance to become Damascus. |
+| Combo Helper | Shows inventory recipes for tier and material upgrades on the lower screen in the Combine menus. On by default. |
 
 ## Lower screen
 
@@ -62,7 +63,11 @@ saves before uninstalling the app.
 - **Target** shows the highlighted enemy and limb, the enemy's HP, MP, Class,
   and weaknesses, and Ashley's Risk. Press **R1** in the attack targeting
   sphere or tap **Change Gear** on the Target tab to compare and switch owned
-  gear while combat is paused.
+  gear while combat is paused. Move with the D-pad or left stick, press **A**
+  to confirm, and press **B** to go back or close Change Gear.
+- **Combo Helper** opens while combining blades, shields, or armor. It lists
+  upgrades using items you own and marks recipes that require another workshop.
+  Leaving the Combine menu returns to **Ashley** and restores **Dim** if enabled.
 
 ## Build from source
 
@@ -91,7 +96,7 @@ tools/meson-1.9.0-633807/meson.py
 Use a complete sfizz source archive with its submodules included. The
 build downloads and verifies the remaining media and HD UI dependencies.
 It writes a debug-signed APK to `build/rood-android/Rood-Double-debug.apk`.
-Pass `-NativeOnly` to build only the native game library. The 0.1.2 beta APK
+Pass `-NativeOnly` to build only the native game library. The 0.1.3 beta APK
 also uses debug signing.
 
 ## Credits
