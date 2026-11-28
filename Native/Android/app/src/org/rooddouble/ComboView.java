@@ -16,8 +16,6 @@ final class ComboView extends LinearLayout {
     static final int ITEM_COUNT = 207;
     private static final int HEADER_SIZE = 2, ROW_SIZE = 9;
     private static final String[] CATEGORIES = {"", "Blade", "Shield", "Armor"};
-    private static final String[] MATERIALS = {"", "Wood", "Leather", "Bronze",
-        "Iron", "Hagane", "Silver", "Damascus"};
     private static final Typeface FONT = Typeface.create("sans-serif-condensed", Typeface.BOLD);
 
     private final String[] itemNames;
@@ -69,7 +67,8 @@ final class ComboView extends LinearLayout {
     private String item(int offset) {
         int id = data[offset];
         String name = itemNames[id] != null ? itemNames[id] : "Item " + id;
-        return MATERIALS[data[offset + 1]] + " " + name;
+        String material = materialName(data[offset + 1]);
+        return material.isEmpty() ? name : material + " " + name;
     }
 
     private final class RecipeList extends BaseAdapter {

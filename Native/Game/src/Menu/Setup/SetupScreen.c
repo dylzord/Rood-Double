@@ -351,6 +351,7 @@ void Menu_Setup_BuildItemList(int count, char** text, int* rowTypes)
     menuItem->unselectable = j & 1;
     menuItem->rowIcon = j >> 26;
     menuItem->material = (j >> 16) & 7;
+    menuItem->gearTier = Menu_Framework_RowTier(j);
     menuItem->selected = 1;
     Menu_Setup_rowInfoUnused = (j >> 19) & 0x7F;
 }
@@ -387,6 +388,7 @@ void Menu_Setup_UpdateItemList(int list_update_flags)
                 menuItem->outsetIcon = v0 - 100;
             }
             menuItem->material = (itemInfo >> 0x10) & 7;
+            menuItem->gearTier = Menu_Framework_RowTier(itemInfo);
             ++Menu_Setup_itemsListState;
             if (Menu_Setup_itemsListState == 6) {
                 if (Menu_Setup_itemCount >= 7) {
@@ -528,6 +530,7 @@ void Menu_Setup_UpdateItemList(int list_update_flags)
                         }
 
                         menuItem->material = (itemInfo >> 0x10) & 7;
+                        menuItem->gearTier = Menu_Framework_RowTier(itemInfo);
                         ++i;
 
                         if (i == Menu_Setup_itemCount) {
@@ -612,7 +615,7 @@ int Menu_Setup_UpdateDisassembly(int equipment_category_selection)
     case 1:
         if (Menu_Framework_AreMenuRowsIdle() != 0) {
             count = 0;
-            for (i = 0; i < (Menu_Setup_disassemblyIsShield ? 8 : Items_Inventory_Slots); i++) {
+            for (i = 0; i < Items_Inventory_Slots; i++) {
                 if (Menu_Setup_disassemblyIsShield != 0) {
                     selectedItem = Audio_Seq_unusedInventoryIndices.shields[i];
                     if (selectedItem != 0) {
@@ -1047,7 +1050,7 @@ int Menu_Setup_UpdateRepair(int initialize_repair)
             }
         }
 
-        for (i = 0; i < 8; ++i) {
+        for (i = 0; i < Items_Inventory_Slots; ++i) {
             repair_item_id = Audio_Seq_unusedInventoryIndices.shields[i];
             if (repair_item_id != 0) {
                 Items_InventoryShield* shield = &Audio_Seq_unusedInventory.shields[repair_item_id - 1];

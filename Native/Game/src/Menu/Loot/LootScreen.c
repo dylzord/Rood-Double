@@ -13,6 +13,7 @@
 #include "Input/Buttons.h"
 #include "Input/Controller.h"
 #include "Items/Inventory.h"
+#include "Items/EquipmentTier.h"
 #include "Items/Loot.h"
 #include "Items/Weapons.h"
 #include "Menu/Framework/ActionSelection.h"
@@ -855,6 +856,7 @@ void Menu_Loot_RenderLootRows(int x)
                 Menu_Framework_SetMenuItem(32 + i, 24 - x, 50 + i * 16, 152, 0, weapon->name);
             menuItem->rowIcon = blade->category;
             menuItem->material = blade->material;
+            menuItem->gearTier = Items_EquipmentTier(blade->id);
             break;
         }
         case Items_ItemCategory_Blade: {
@@ -863,6 +865,7 @@ void Menu_Loot_RenderLootRows(int x)
                 32 + i, 24 - x, 50 + i * 16, 152, 0, Menu_Framework_itemNames[blade2->id]);
             menuItem->rowIcon = blade2->category;
             menuItem->material = blade2->material;
+            menuItem->gearTier = Items_EquipmentTier(blade2->id);
             break;
         }
         case Items_ItemCategory_Grip: {
@@ -878,6 +881,7 @@ void Menu_Loot_RenderLootRows(int x)
                 Menu_Framework_itemNames[shield->base.id]);
             menuItem->rowIcon = 15;
             menuItem->material = shield->base.material;
+            menuItem->gearTier = Items_EquipmentTier(shield->base.id);
             break;
         }
         case Items_ItemCategory_Armor: {
@@ -886,6 +890,7 @@ void Menu_Loot_RenderLootRows(int x)
                 32 + i, 24 - x, 50 + i * 16, 152, 0, Menu_Framework_itemNames[armor->id]);
             menuItem->rowIcon = armor->category + 0xE;
             menuItem->material = armor->material;
+            menuItem->gearTier = Items_EquipmentTier(armor->id);
             break;
         }
         case Items_ItemCategory_Gem: {

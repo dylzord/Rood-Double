@@ -19,9 +19,15 @@ typedef struct RoodGearChoice {
   uint16_t name[RoodPanelNameUnits];
 } RoodGearChoice;
 
+typedef struct RoodEquippedItem {
+  int itemId, type, tier, material;
+  uint16_t name[RoodPanelNameUnits];
+} RoodEquippedItem;
+
 int Rood_CanChangeGear(void);
 int Rood_CanOpenGearMenu(void);
 void Rood_ReadGearOverview(RoodGearChoice choices[RoodGearSlots]);
+void Rood_ReadEquippedItems(RoodEquippedItem items[RoodGearSlots]);
 int Rood_ListGear(int slot, RoodGearChoice choices[RoodMaxGearChoices]);
 typedef enum RoodGearChangeResult {
   RoodGearFailed, RoodGearEquipped, RoodGearChanging

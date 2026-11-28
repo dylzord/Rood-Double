@@ -71,7 +71,8 @@ char Menu_Files_backupMainSetting;
 char Menu_Files_containerDataEmpty;
 
 // decomp: _containerItemCapacities (_containerItemCapacities@src/MENU/MENU7.PRG/260.c)
-u_short Menu_Files_containerItemCapacities[] = { 99, 99, 99, 32, 99, 192, 256, 2 };
+u_short Menu_Files_containerItemCapacities[] = { Items_Inventory_Slots, Items_Inventory_Slots,
+    Items_Inventory_Slots, Items_Inventory_Slots, Items_Inventory_Slots, 192, 256, 2 };
 
 // decomp: _containerStrings (_containerStrings@src/MENU/MENU7.PRG/260.c)
 u_short Menu_Files_containerStrings[895]; /* contents: disc string table (ModuleData.c) */
@@ -2251,7 +2252,7 @@ void Menu_Files_CopySelectedContainerItems(Items_ContainerData* target, Items_Co
         }
     }
 
-    for (i = 0; i < 32; ++i) {
+    for (i = 0; i < Items_Inventory_Slots; ++i) {
         sourceIndex = toCopy->shields[i];
         if (sourceIndex != 0) {
             Items_InventoryShield* shield = &target->shields[i];
@@ -2670,7 +2671,8 @@ void Menu_Files_DrawExitFade(void)
 void Menu_Files_ResetMenu7Statics(void)
 {
     {
-        static const u_short initial[] = { 99, 99, 99, 32, 99, 192, 256, 2 };
+        static const u_short initial[] = { Items_Inventory_Slots, Items_Inventory_Slots,
+            Items_Inventory_Slots, Items_Inventory_Slots, Items_Inventory_Slots, 192, 256, 2 };
         memcpy((void*)&Menu_Files_containerItemCapacities, &initial, sizeof Menu_Files_containerItemCapacities);
     }
     {

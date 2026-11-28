@@ -1457,6 +1457,7 @@
       <AdditionalIncludeDirectories>$(VSCopiedCIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>$(VSCopiedCOptions) %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
+    <ClCompile Include="src\Items\EquipmentTier.cpp" />
     <ClCompile Include="src\Items\LegacyInventory.cpp">
       <AdditionalIncludeDirectories>$(VSCopiedCIncludes);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
@@ -2221,6 +2222,7 @@
     <ClInclude Include="include\Items\LegacyInventory.h" />
     <ClInclude Include="include\Items\Loadout.h" />
     <ClInclude Include="include\Items\BladeFamilies.hpp" />
+    <ClInclude Include="include\Items\EquipmentTier.h" />
     <ClInclude Include="include\Items\LuckyDrops.h" />
     <ClInclude Include="include\Items\LuckyDrops.hpp" />
     <ClInclude Include="include\Items\WeaponTraining.h" />

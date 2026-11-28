@@ -8,7 +8,7 @@
 #include <tuple>
 #include <vector>
 
-#include "Items/BladeFamilies.hpp"
+#include "Items/EquipmentTier.h"
 #include "StatusPanel.h"
 
 extern "C" {
@@ -128,11 +128,8 @@ RecipeTables ReadRecipeTables(Kind kind) {
     if (row[0] != id || category < layout.minCategory || category > layout.maxCategory)
       continue;
     tables.categories[id] = category;
-    if (kind == Menu_Setup_CombineBlade) {
-      tables.tiers[id] = VS::Game::Items::BladeTier(static_cast<int>(id));
-    } else {
-      tables.tiers[id] = category == tables.categories[id - 1] ? tables.tiers[id - 1] + 1 : 1;
-    }
+    const int itemId = static_cast<int>(id) + (kind == Menu_Setup_CombineBlade ? 0 : kArmorIdOffset);
+    tables.tiers[id] = Items_EquipmentTier(itemId);
   }
   return tables;
 }

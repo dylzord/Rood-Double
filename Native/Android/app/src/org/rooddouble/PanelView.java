@@ -19,7 +19,7 @@ import java.util.Objects;
 
 final class PanelView extends View {
     private static final int HP = 0, MP = 1, RISK = 2;
-    private static final int PLAYING = 0, HAS_TARGET = 17, DAMAGE_SERIAL = 36;
+    private static final int PLAYING = 0, STATUS_FLAGS = 6, HAS_TARGET = 17, DAMAGE_SERIAL = 36;
     private static final int CAN_CHANGE_GEAR = 37;
     private static final int CHANGE_GEAR_LEFT = 398, CHANGE_GEAR_RIGHT = 575;
     private static final int CHANGE_GEAR_TOP = 463, CHANGE_GEAR_HEIGHT = 36;
@@ -32,10 +32,14 @@ final class PanelView extends View {
         0xff79b9e8, 0xffe8d9aa, 0xffac9cc2};
     private static final String[] LIMBS = {"R. ARM", "L. ARM", "HEAD", "BODY", "LEGS"};
     private static final int[] LIMB_ORDER = {2, 3, 0, 1, 4};
+    // Display order from Battle_StatusIconFlags, including opposing affinities.
     private static final String[] STATUS = {"STR ↓", "STR ↑", "INT ↓", "INT ↑", "AGI ↓", "AGI ↑",
-        "Quicken", "Silence", "Paralysis", "Poison", "Numbness", "Curse", "Regen", "Ward", "Equip. ↓", "Equip. ↑",
-        "Air attack ↑", "Fire attack ↑", "Earth attack ↑", "Water attack ↑", "Air defense ↑", "Fire defense ↑",
-        "Earth defense ↑", "Water defense ↑"};
+        "Quicken", "Silence", "Paralysis", "Poison", "Numbness", "Curse", "Regen", "Ward",
+        "Equip Down", "Equip Up",
+        "Air attack ↑", "Fire attack ↑", "Earth attack ↑", "Water attack ↑",
+        "Air attack ↓", "Fire attack ↓", "Earth attack ↓", "Water attack ↓",
+        "Air defense ↑", "Fire defense ↑", "Earth defense ↑", "Water defense ↑",
+        "Air defense ↓", "Fire defense ↓", "Earth defense ↓", "Water defense ↓"};
     private static final Typeface FALLBACK = Typeface.create("sans-serif-condensed", Typeface.BOLD);
     private static final int[][] GRADIENT = {{0xffc5e9ac, 0xff2ad5ca},
         {0xffffeaae, 0xffd47b9c}, {0xff9cde52, 0xff39b94b}};
@@ -50,6 +54,7 @@ final class PanelView extends View {
     private boolean manual;
     private boolean dimEnabled, dimmed, touching;
     private long lastActivity = SystemClock.uptimeMillis();
+    private long lootOpened = -1;
     private float scale = 1, top = 0;
 
     PanelView(Context context, Runnable openGear) {
@@ -81,8 +86,26 @@ final class PanelView extends View {
 
     PanelArt art() { return art; }
 
+    void suspendForLoot() {
+        lootOpened = SystemClock.uptimeMillis();
+        touching = false;
+    }
+
+    void resumeAfterLoot() {
+        lastActivity += SystemClock.uptimeMillis() - lootOpened;
+        lootOpened = -1;
+        if (target != (values[HAS_TARGET] != 0)) manual = true;
+        invalidate();
+    }
+
     void update(int[] next, String nextTargetName, String nextLimbName) {
         if (next == null) return;
+        if (lootOpened >= 0) {
+            values = next;
+            targetName = nextTargetName;
+            limbName = nextLimbName;
+            return;
+        }
         boolean targetChanged = next[HAS_TARGET] != values[HAS_TARGET];
         boolean hasTarget = next[HAS_TARGET] != 0;
         if (targetChanged) manual = false;
@@ -221,7 +244,7 @@ final class PanelView extends View {
         block(canvas, 485, 366, 498, 379, dimEnabled ? TEAL : MUTED);
         block(canvas, 487, 368, 496, 377, dimEnabled ? GOLD : DEEP);
         heading(canvas, "DIM", 511, 368, 13, !dimEnabled);
-        int flags = values[6] & 0xffffff;
+        int flags = values[STATUS_FLAGS];
         if (flags == 0) text(canvas, "None", 45, 415, 18, MUTED);
         int count = 0;
         for (int i = 0; i < STATUS.length; ++i) {

@@ -140,7 +140,7 @@ void Actors_SpawnAshleyWithEquipment(void)
     shieldWepId = 0;
     shieldIndex = 0;
 
-    for (i = 0; i < 8; ++i) {
+    for (i = 0; i < Items_Inventory_Slots; ++i) {
         if (Audio_Seq_unusedInventory.shields[i].isEquipped != 0) {
             shieldIndex = i + 1;
             shieldWepId = Audio_Seq_unusedInventory.shields[i].base.wepId;

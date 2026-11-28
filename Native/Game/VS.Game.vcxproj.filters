@@ -1818,6 +1818,9 @@
     <ClCompile Include="src\Items\Inventory.c">
       <Filter>src\Items</Filter>
     </ClCompile>
+    <ClCompile Include="src\Items\EquipmentTier.cpp">
+      <Filter>src\Items</Filter>
+    </ClCompile>
     <ClCompile Include="src\Items\LegacyInventory.cpp">
       <Filter>src\Items</Filter>
     </ClCompile>
@@ -2272,6 +2275,9 @@
       <Filter>include\Items</Filter>
     </ClInclude>
     <ClInclude Include="include\Items\BladeFamilies.hpp">
+      <Filter>include\Items</Filter>
+    </ClInclude>
+    <ClInclude Include="include\Items\EquipmentTier.h">
       <Filter>include\Items</Filter>
     </ClInclude>
     <ClInclude Include="include\Items\LuckyDrops.h">

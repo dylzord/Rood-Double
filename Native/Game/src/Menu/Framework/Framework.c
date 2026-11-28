@@ -398,6 +398,7 @@ Menu_Framework_MenuRow* Menu_Framework_SetMenuItem(
     Core_Memory_ZeroWordsBackward(&menuItem->gradientState, 0x3C);
     // The native pointer sits beyond the original 32-bit row's clear range.
     menuItem->subText = NULL;
+    menuItem->gearTier = 0;
 
     text_destination_row = menuItem;
     menuItem->x = x;
@@ -934,7 +935,7 @@ void Menu_Framework_OpenLootListMenu(Items_LootListNode* loot_list_head)
 {
     Menu_Framework_lootLists = loot_list_head;
     Menu_Framework_lootEntry = NULL;
-    Menu_Framework_OpenGameMenu(0xC, 2);
+    Menu_Framework_OpenGameMenu(Menu_Framework_LootMenuId, 2);
 }
 
 // decomp: BATTLE.PRG func_800CB18C (src/BATTLE/BATTLE.PRG/5BF94.c:3730)
@@ -942,7 +943,7 @@ void Menu_Framework_OpenLootEntryMenu(Items_BattleLoot* loot_entry)
 {
     Menu_Framework_lootEntry = loot_entry;
     Menu_Framework_lootLists = NULL;
-    Menu_Framework_OpenGameMenu(0xC, 2);
+    Menu_Framework_OpenGameMenu(Menu_Framework_LootMenuId, 2);
 }
 
 // decomp: BATTLE.PRG func_800CB1C0 (src/BATTLE/BATTLE.PRG/5BF94.c:3737)
@@ -1527,6 +1528,31 @@ void Menu_Framework_DrawMaterialIndicator(int materialId, int xy)
     }
 }
 
+static void Menu_Framework_DrawGearTier(int tier, int x, int y)
+{
+    u_long* before = Render_frameScratch.overlayOrderingTable;
+    POLY_FT4* prim = Render_frameScratch.primitiveCursor;
+    const int digits = tier >= 10 ? 2 : 1;
+    const int start_x = x - 2;
+
+    for (int i = 0; i < digits; ++i, ++prim) {
+        const int digit = (digits == 2 && i == 0) ? tier / 10 : tier % 10;
+        const int u = 64 + digit * 8;
+        const int left = start_x + i * 4;
+        setPolyFT4(prim);
+        setXY4(prim, left, y, left + 4, y, left, y + 7, left + 4, y + 7);
+        setUV4(prim, u, 0, u + 8, 0, u, 12, u + 8, 12);
+        setTPage(prim, 0, 0, 768, 0);
+        setClut(prim, 832, 223);
+        setShadeTex(prim, 0);
+        setRGB0(prim, 128, 128, 128);
+        AddPrim(before, prim);
+    }
+    Render_frameScratch.primitiveCursor = prim;
+    Render_InsertThreeWordPrimitive(before, 0x60232115, vs_getXY_2(start_x - 1, y - 1),
+        vs_getWH(digits * 4 + 2, 8));
+}
+
 // decomp: MAINMENU.PRG _renderOutsetIcon (src/MENU/MAINMENU.PRG/58EC.c:609)
 void Menu_Framework_DrawEquipmentStateIcon(int icon, int xy)
 {
@@ -1857,6 +1883,9 @@ Menu_Framework_MenuRow* Menu_Framework_CreateListRow(int row, int x)
 
     menuItem->material = (flags >> 16) & 7;
     menuItem->max = (flags >> 19) & 0x7F;
+    if ((Menu_Framework_menuState.currentMenu & 0x3F) == 13) {
+        menuItem->gearTier = Menu_Framework_RowTier(flags);
+    }
     return menuItem;
 }
 
@@ -2613,6 +2642,9 @@ void Menu_Framework_UpdateAndDrawRows(void)
             Menu_Framework_DrawRowIcon(
                 (menuItem->isScrollable << 0x10) | (menuItem->selected << 8) | j,
                 menuItem->x, menuItem->y - 2);
+            if (menuItem->gearTier != 0 && menuItem->x < 320) {
+                Menu_Framework_DrawGearTier(menuItem->gearTier, menuItem->x, menuItem->y + 7);
+            }
         }
 
         j = menuItem->material;
@@ -2830,7 +2862,7 @@ void Menu_Framework_UpdateMainMenu(int packed_menu_state)
                     submenuReturn = Menu_Rename_Update(submenuState);
                 } else if (selectedMenu == 13) {
                     submenuReturn = Menu_Setup_Update(submenuState);
-                } else if (selectedMenu == 12) {
+                } else if (selectedMenu == Menu_Framework_LootMenuId) {
                     submenuReturn = Menu_Loot_Update(submenuState);
                 } else if (selectedMenu == 7 && (Menu_Framework_actionRestrictions & 0x400)) {
                     submenuReturn = Menu_Files_UpdateContainerSave(submenuState);

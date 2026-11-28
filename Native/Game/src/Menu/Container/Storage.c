@@ -34,7 +34,8 @@ static char Menu_Container_discardMenuCursorAnimation = 0;
 u_short Menu_Container_transferredMiscCount;
 
 // decomp: _containerItemCapacities (_containerItemCapacities@src/MENU/MENUD.PRG/234.c)
-u_short Menu_Container_containerItemCapacities[] = { 99, 99, 99, 32, 99, 192, 256, 2 };
+u_short Menu_Container_containerItemCapacities[] = { Items_Inventory_Slots, Items_Inventory_Slots,
+    Items_Inventory_Slots, Items_Inventory_Slots, Items_Inventory_Slots, 192, 256, 2 };
 
 // decomp: local static of _discardMenu, at file scope so the module reset reaches it
 static char Menu_Container_discardMenuCountTemplate[] = "|>48|000/000\0";
@@ -399,7 +400,7 @@ int Menu_Container_CopyItem(int itemCategory, Items_ContainerData* targetContain
         Items_InventoryShield* source = &sourceContainer->shields[sourceSlot];
         Items_InventoryShield* target = &targetContainer->shields[targetSlot];
 
-        if (itemCount == 32) {
+        if (itemCount == Items_Inventory_Slots) {
             break;
         }
 
@@ -736,7 +737,7 @@ void Menu_Container_SortWeapons(int stat)
 void Menu_Container_SortShields(int sort_stat_id)
 {
     Items_ShieldLoadout shield_stats;
-    u_short sorted_shield_indices[0x20];
+    u_short sorted_shield_indices[Items_Inventory_Slots] = { 0 };
     int shield_sort_value;
     int i;
     int highest_remaining_sort_value;
@@ -746,12 +747,10 @@ void Menu_Container_SortShields(int sort_stat_id)
     u_short* shield_indices = Menu_Container_CategoryIndices(3, Menu_Container_containerData);
     int sorted_shield_count = 0;
 
-    Core_Memory_ZeroWordsBackward(&sorted_shield_indices, sizeof sorted_shield_indices);
-
     while (1) {
         highest_remaining_sort_value = 0x80000000;
 
-        for (i = 0; i < 32; ++i) {
+        for (i = 0; i < Items_Inventory_Slots; ++i) {
             shield_id = shield_indices[i];
             if (shield_id != 0) {
                 Menu_Container_BuildShieldStats(
@@ -767,7 +766,7 @@ void Menu_Container_SortShields(int sort_stat_id)
             break;
         }
 
-        for (i = 0; i < 32; ++i) {
+        for (i = 0; i < Items_Inventory_Slots; ++i) {
             shield_id = shield_indices[i];
             if (shield_id != 0) {
                 Menu_Container_BuildShieldStats(
@@ -1420,7 +1419,8 @@ void Menu_Container_RebuildPendingTransfers(void)
 void Menu_Container_Storage_ResetMenudStatics(void)
 {
     {
-        static const u_short initial[] = { 99, 99, 99, 32, 99, 192, 256, 2 };
+        static const u_short initial[] = { Items_Inventory_Slots, Items_Inventory_Slots,
+            Items_Inventory_Slots, Items_Inventory_Slots, Items_Inventory_Slots, 192, 256, 2 };
         memcpy((void*)&Menu_Container_containerItemCapacities, &initial, sizeof Menu_Container_containerItemCapacities);
     }
     {

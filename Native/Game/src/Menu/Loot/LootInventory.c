@@ -158,7 +158,7 @@ int Menu_Loot_StageShield(Items_LootedShield* looted_shield)
     while (shield->base.id != 0) {
         ++shield;
         ++index;
-        if (index > 8) {
+        if (index > Items_Inventory_Slots) {
             return 0;
         }
     }

@@ -30,7 +30,7 @@ final class GearView extends LinearLayout {
     private static final int EQUIPPED = 1, UPGRADE = 2, OUT_OF_RANGE = 4,
             OTHER_SLOT = 8, CLEARS_OTHER_HAND = 16;
     private static final int WEAPON = 0, SHIELD = 1, ACCESSORY = 7;
-    private static final String[] SLOTS = {
+    static final String[] SLOTS = {
         "Weapon", "Shield", "Right arm", "Left arm", "Head", "Body", "Legs", "Accessory"
     };
     private static final Typeface FONT = Typeface.create("sans-serif-condensed", Typeface.BOLD);
@@ -83,9 +83,7 @@ final class GearView extends LinearLayout {
                     ? (slot < 0 && i == WEAPON ? "Unarmed" : "Empty") : "Item " + index;
             if (slot < 0) {
                 final int overviewSlot = i;
-                String ratings = index == 0 ? "" : describeRatings(i, data, offset + 3);
-                String classes = index == 0 ? "" : describeClasses(data, offset + CLASS_OFFSET);
-                addOverviewRow(rows, i, name, ratings, classes,
+                addOverviewRow(rows, i, name, data, offset,
                         () -> commands.send(LIST, overviewSlot, 0));
             } else {
                 int flags = data[offset + 1];
@@ -99,6 +97,7 @@ final class GearView extends LinearLayout {
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.addView(label(name, 16, strong ? GOLD : INK));
                 if (!detail.isEmpty()) row.addView(label(withDamageDigits(detail, damage), 14, strong ? GOLD : MUTED));
+                if (slot == WEAPON) addStats(row, slot, data, offset);
                 addRow(rows, row, strong, equip);
             }
         }
@@ -154,16 +153,21 @@ final class GearView extends LinearLayout {
         return classes.toString();
     }
 
-    private void addOverviewRow(LinearLayout list, int slot, String name, String ratings,
-                                String classes, Runnable action) {
+    private void addStats(LinearLayout row, int slot, int[] fields, int offset) {
+        if (fields[offset] == 0) return;
+        row.addView(label(describeRatings(slot, fields, offset + 3), 11, MUTED));
+        row.addView(label(describeClasses(fields, offset + CLASS_OFFSET), 12, TEAL));
+    }
+
+    private void addOverviewRow(LinearLayout list, int slot, String name, int[] fields,
+                                int offset, Runnable action) {
         LinearLayout row = new LinearLayout(getContext());
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(label(SLOTS[slot], 16, INK), new LayoutParams(dp(88), -2));
         LinearLayout equipment = new LinearLayout(getContext());
         equipment.setOrientation(VERTICAL);
         equipment.addView(label(name, 14, INK));
-        if (!ratings.isEmpty()) equipment.addView(label(ratings, 11, MUTED));
-        if (!classes.isEmpty()) equipment.addView(label(classes, 12, TEAL));
+        addStats(equipment, slot, fields, offset);
         row.addView(equipment, new LayoutParams(0, -2, 1));
         addRow(list, row, false, action);
     }

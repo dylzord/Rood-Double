@@ -16,6 +16,7 @@
 #include "CdDrive.h"
 #include "Field/Interactions.h"
 #include "Items/EquipmentStats.h"
+#include "Items/EquipmentTier.h"
 #include "Items/Inventory.h"
 #include "Menu/Framework/ActorPreview.h"
 #include "Menu/Inventory/Inventory.h"
@@ -38,8 +39,9 @@ int Rood_CanChangeGear(void) {
 }
 
 static const Battle_TargetPreview* Highlight(void) {
+  if (Battle_targetSelectionStep != ReadyTargetRows) return NULL;
   const int index = Battle_GetTargetPageInfo().selected;
-  return index >= 0 && index < Battle_actionState->previewCount
+  return Battle_TargetPreviewIndexIsValid(index) && index < Battle_actionState->previewCount
       ? &Battle_actionState->previews[index] : NULL;
 }
 
@@ -55,7 +57,7 @@ static Items_InventoryBlade* WeaponBlade(int index) {
 }
 
 static Items_InventoryShield* Shield(int index) {
-  if (index <= 0 || index > 8) return NULL;
+  if (index <= 0 || index > Items_Inventory_Slots) return NULL;
   Items_InventoryShield* shield = &Audio_Seq_unusedInventory.shields[index - 1];
   return shield->base.id && shield->base.wepId >= 96 && shield->base.wepId < 128 ? shield : NULL;
 }
@@ -72,30 +74,51 @@ static Items_InventoryArmor* Armor(int slot, int index) {
   return armor->id && armor->category == categories[slot - RoodRightArm] ? armor : NULL;
 }
 
+static const Items_EquipmentPartStats* EquippedPart(int slot) {
+  const Battle_ActorStats* stats = Battle_characterState->stats;
+  switch (slot) {
+  case RoodWeapon: return &stats->weapon.blade;
+  case RoodShield: return &stats->shield.base;
+  case RoodAccessory: return &stats->accessory.accessory;
+  default: return &stats->limbs[slot - RoodRightArm].armor.armor;
+  }
+}
+
 static RoodGearChoice EquippedGear(int slot) {
   const Battle_ActorStats* stats = Battle_characterState->stats;
-  RoodGearChoice choice = {.damage = -1};
+  RoodGearChoice choice = {.damage = -1, .itemId = EquippedPart(slot)->id};
   switch (slot) {
   case RoodWeapon:
     choice.index = stats->weapon.index;
-    choice.itemId = stats->weapon.blade.id;
     if (choice.index)
       Rood_DecodePanelName(choice.name, stats->weapon.name, sizeof(stats->weapon.name));
     break;
   case RoodShield:
     choice.index = stats->shield.index;
-    choice.itemId = stats->shield.base.id;
     break;
   case RoodAccessory:
     choice.index = stats->accessory.index;
-    choice.itemId = stats->accessory.accessory.id;
     break;
   default:
     choice.index = stats->limbs[slot - RoodRightArm].armor.index;
-    choice.itemId = stats->limbs[slot - RoodRightArm].armor.armor.id;
     break;
   }
   return choice;
+}
+
+void Rood_ReadEquippedItems(RoodEquippedItem items[RoodGearSlots]) {
+  for (int slot = RoodWeapon; slot < RoodGearSlots; ++slot) {
+    const RoodGearChoice equipped = EquippedGear(slot);
+    RoodEquippedItem* item = &items[slot];
+    *item = (RoodEquippedItem){0};
+    if (!equipped.index) continue;
+    const Items_EquipmentPartStats* part = EquippedPart(slot);
+    item->itemId = part->id;
+    item->type = part->category;
+    item->tier = Items_EquipmentTier(part->id);
+    item->material = part->material;
+    memcpy(item->name, equipped.name, sizeof item->name);
+  }
 }
 
 static int SingleHitDamage(int source, int target, int limb) {
@@ -123,9 +146,26 @@ static int GearDamage(int slot, int actor, int limb) {
 static int HighlightedEnemy(const Battle_TargetPreview* target, int* limb) {
   if (!target || target->actorId == 0 || target->actorId >= 16) return -1;
   const Battle_Actor* actor = Battle_actors[target->actorId];
-  if (!actor || !actor->stats) return -1;
+  // Breakable scenery can have a target row, but its stats use a sentinel
+  // actor ID. The physical damage calculator uses that ID as an array index.
+  if (!actor || !actor->stats || actor->stats->actorId != target->actorId) return -1;
   *limb = target->limb >= 0 ? target->limb : actor->stats->defaultTargetLimb;
   return *limb < 6 ? target->actorId : -1;
+}
+
+static void ReadWeaponRatings(RoodGearChoice* choice, const Items_WeaponLoadout* weapon) {
+  choice->ratings[0] = weapon->damageType;
+  choice->ratings[1] = weapon->damageTypeValue;
+  // Use the same dominant affinity as the basic attack calculation.
+  for (int i = 0; i < 7; ++i) {
+    const int affinity = weapon->classAffinityCurrent.affinities[0][i];
+    if (affinity > choice->ratings[3]) {
+      choice->ratings[2] = i;
+      choice->ratings[3] = affinity;
+    }
+  }
+  for (int i = 0; i < RoodGearClassCount; ++i)
+    choice->classes[i] = weapon->classAffinityCurrent.classes[0][i];
 }
 
 void Rood_ReadGearOverview(RoodGearChoice choices[RoodGearSlots]) {
@@ -134,35 +174,25 @@ void Rood_ReadGearOverview(RoodGearChoice choices[RoodGearSlots]) {
     RoodGearChoice* choice = &choices[slot];
     *choice = EquippedGear(slot);
     if (!choice->index) continue;
-    const short* classes;
     if (slot == RoodWeapon) {
-      classes = stats->weapon.classAffinityCurrent.classes[0];
-      choice->ratings[0] = stats->weapon.damageType;
-      choice->ratings[1] = stats->weapon.damageTypeValue;
-      // Use the same dominant affinity as the basic attack calculation.
-      for (int i = 0; i < 7; ++i) {
-        const int affinity = stats->weapon.classAffinityCurrent.affinities[0][i];
-        if (affinity > choice->ratings[3]) {
-          choice->ratings[2] = i;
-          choice->ratings[3] = affinity;
-        }
-      }
-    } else {
-      const u_short* types;
-      if (slot == RoodShield) {
-        types = stats->shield.types;
-        classes = stats->shield.classAffinityCurrent.classes[0];
-      } else if (slot == RoodAccessory) {
-        types = stats->accessory.types;
-        // Accessories store signed class ratings in unsigned halfwords.
-        classes = (const short*)stats->accessory.classes;
-      } else {
-        const Items_ArmorLoadout* armor = &stats->limbs[slot - RoodRightArm].armor;
-        types = armor->types;
-        classes = armor->classAffinityCurrent.classes[0];
-      }
-      for (int i = 1; i <= 3; ++i) choice->ratings[i - 1] = types[i];
+      ReadWeaponRatings(choice, &stats->weapon);
+      continue;
     }
+    const u_short* types;
+    const short* classes;
+    if (slot == RoodShield) {
+      types = stats->shield.types;
+      classes = stats->shield.classAffinityCurrent.classes[0];
+    } else if (slot == RoodAccessory) {
+      types = stats->accessory.types;
+      // Accessories store signed class ratings in unsigned halfwords.
+      classes = (const short*)stats->accessory.classes;
+    } else {
+      const Items_ArmorLoadout* armor = &stats->limbs[slot - RoodRightArm].armor;
+      types = armor->types;
+      classes = armor->classAffinityCurrent.classes[0];
+    }
+    for (int i = 1; i <= 3; ++i) choice->ratings[i - 1] = types[i];
     for (int i = 0; i < RoodGearClassCount; ++i) choice->classes[i] = classes[i];
   }
 }
@@ -186,9 +216,8 @@ int Rood_ListGear(int slot, RoodGearChoice choices[RoodMaxGearChoices]) {
   int limb = -1;
   const int actor = HighlightedEnemy(target, &limb);
   const int baseline = actor < 0 ? -1 : GearDamage(slot, actor, limb);
-  const int limit = slot == RoodShield ? 8 : Items_Inventory_Slots;
   int count = 0;
-  for (int index = 1; index <= limit; ++index) {
+  for (int index = 1; index <= Items_Inventory_Slots; ++index) {
     RoodGearChoice choice = {.index = index, .damage = -1};
     Battle_ActorStats candidate = *player;
     if (slot == RoodWeapon) {
@@ -202,6 +231,7 @@ int Rood_ListGear(int slot, RoodGearChoice choices[RoodMaxGearChoices]) {
         if (player->shield.index && Menu_Inventory_IsTwoHandedWeapon(blade->category))
           choice.flags |= RoodClearsOtherHand;
       }
+      ReadWeaponRatings(&choice, &candidate.weapon);
     } else if (slot == RoodShield) {
       Items_InventoryShield* shield = Shield(index);
       if (!shield) continue;

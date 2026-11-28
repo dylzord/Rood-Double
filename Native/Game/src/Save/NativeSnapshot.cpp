@@ -29,10 +29,17 @@ namespace {
 using Json = nlohmann::json;
 constexpr std::string_view kFormat = "vs-nativeport-save";
 constexpr std::string_view kSource = "SLUS-01040";
-constexpr std::uint32_t kVersion = 5;
-constexpr std::uint32_t kClearVersion = 6;
+constexpr std::uint32_t kVersion = 7;
+constexpr std::uint32_t kClearVersion = 8;
+constexpr std::uint32_t kEightShieldVersion = 5;
+constexpr std::uint32_t kEightShieldClearVersion = 6;
 constexpr std::uint32_t kLegacyVersion = 3;
 constexpr std::uint32_t kLegacyClearVersion = 4;
+
+bool IsClearVersion(std::uint32_t version) {
+  return version == kClearVersion || version == kEightShieldClearVersion ||
+         version == kLegacyClearVersion;
+}
 constexpr int kMaximumDepth = 64;
 constexpr unsigned kWordBits = 32;
 constexpr std::int32_t kMaximumAngle = 4095;
@@ -811,10 +818,11 @@ std::expected<Json, std::string> ReadEnvelope(std::string_view data) {
   reader.Read((*document)["version"], version, "/version");
   if (!reader.Good()) return std::unexpected(reader.Error());
   if (version != kVersion && version != kClearVersion &&
+      version != kEightShieldVersion && version != kEightShieldClearVersion &&
       version != kLegacyVersion && version != kLegacyClearVersion) {
     return std::unexpected("/version: unsupported version");
   }
-  const bool clear = version == kClearVersion || version == kLegacyClearVersion;
+  const bool clear = IsClearVersion(version);
   if (document->size() != kKeys.size() + (clear ? 1 : 0) ||
       document->contains("new_game_entry") != clear) {
     return std::unexpected("/: incorrect save envelope fields");
@@ -855,7 +863,8 @@ std::expected<Document, std::string> Decode(std::string_view data) {
   auto encoded = ReadEnvelope(data);
   if (!encoded) return std::unexpected(encoded.error());
   const auto version = (*encoded)["version"].get<std::uint32_t>();
-  if (version == kLegacyVersion || version == kLegacyClearVersion) {
+  const bool original_inventory = version == kLegacyVersion || version == kLegacyClearVersion;
+  if (original_inventory || version == kEightShieldVersion || version == kEightShieldClearVersion) {
     // Verify integrity before migration. Require the exact old array lengths;
     // malformed legacy records must not gain validity through zero extension.
     const auto empty = EncodeValue(Snapshot{});
@@ -876,6 +885,7 @@ std::expected<Document, std::string> Decode(std::string_view data) {
                               : inventory_sizes;
       for (std::size_t i = 0; i < names.size(); ++i) {
         const auto* category = names[i];
+        if (!original_inventory && std::string_view(category) != "shields") continue;
         auto& record = state[section];
         if (!record.contains(category) || !record[category].is_array() ||
             record[category].size() != sizes[i])
@@ -894,7 +904,7 @@ std::expected<Document, std::string> Decode(std::string_view data) {
   reader.Read((*encoded)["saved_unix_ms"], document.saved_unix_ms,
               "/saved_unix_ms");
   reader.Read((*encoded)["state"], document.state, "/state");
-  if (version == kClearVersion || version == kLegacyClearVersion) {
+  if (IsClearVersion(version)) {
     document.new_game_entry.emplace();
     reader.Read((*encoded)["new_game_entry"], *document.new_game_entry,
                 "/new_game_entry");

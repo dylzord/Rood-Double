@@ -37,6 +37,7 @@ std::unordered_map<u64, std::vector<Replacement>> by_palette;
 std::map<PageKey, std::vector<Replacement*>> matches;
 std::vector<Replacement*> pending;
 const Image* battle_digits = nullptr;
+const Image* battle_miss_font = nullptr;
 
 bool Overlaps(int x, int y, int w, int h, int a, int b, int c, int d) {
   return x < a + c && x + w > a && y < b + d && y + h > b;
@@ -92,6 +93,20 @@ void Decode(Replacement& replacement) {
                 replacement.name.c_str());
   env->PopLocalFrame(nullptr);
 }
+
+const Image* LoadBattleFont(u64 palette, u64 hash, int top, int width, int height) {
+  const auto entries = by_palette.find(palette);
+  if (entries == by_palette.end()) return nullptr;
+  const auto font = std::ranges::find_if(entries->second, [&](const auto& replacement) {
+    const auto& image = replacement.image;
+    return replacement.hash == hash && image.u == 0 && image.v == top &&
+           image.width == width && image.height == height;
+  });
+  if (font == entries->second.end()) return nullptr;
+  font->tried = true;
+  Decode(*font);
+  return font->image.argb.empty() ? nullptr : &font->image;
+}
 }  // namespace
 
 u32 Image::Sample(int x, int y) const {
@@ -102,6 +117,7 @@ u32 Image::Sample(int x, int y) const {
 
 void Load() {
   battle_digits = nullptr;
+  battle_miss_font = nullptr;
   pending.clear();
   matches.clear();
   by_palette.clear();
@@ -149,21 +165,9 @@ void Load() {
   env->PopLocalFrame(nullptr);
   SDL_Log("HD UI loaded %d of %d replacement entries", count, available);
 
-  // The upper HUD and floating feedback use different crops of the same sheet.
-  // Bind the combat crop up front so brief or dynamically tinted hits can use it.
-  if (const auto palette = by_palette.find(0x9F8A5175F34347CA);
-      palette != by_palette.end()) {
-    const auto digits = std::ranges::find_if(palette->second, [](const auto& replacement) {
-      return replacement.hash == 0x0F13A213B8EAF218 &&
-             replacement.image.u == 0 && replacement.image.v == 0 &&
-             replacement.image.width == 144 && replacement.image.height == 12;
-    });
-    if (digits != palette->second.end()) {
-      digits->tried = true;
-      Decode(*digits);
-      if (!digits->image.argb.empty()) battle_digits = &digits->image;
-    }
-  }
+  // Bind floating combat feedback up front so even the first popup is HD.
+  battle_digits = LoadBattleFont(0x9F8A5175F34347CA, 0x0F13A213B8EAF218, 0, 144, 12);
+  battle_miss_font = LoadBattleFont(0x949BF2FB15C35AF8, 0xC5DBCE552D387569, 75, 252, 21);
 }
 
 void DecodePending() {
@@ -187,14 +191,21 @@ void Invalidate(int x, int y, int width, int height) {
   });
 }
 
-const Image* BattleDigit(int page_x, int page_y, u16 clut,
+const Image* BattleLabel(int page_x, int page_y, u16 clut,
                          int left, int top, int right, int bottom) {
+  if (page_x != 768 || page_y != 0) return nullptr;
   // Battle_DrawActorValueLabel submits one 8x12 quad per digit from U=64.
-  constexpr u16 palette = (223 << 6) | (832 / 16);
-  if (page_x == 768 && page_y == 0 && clut == palette &&
+  constexpr u16 digit_palette = (223 << 6) | (832 / 16);
+  if (clut == digit_palette &&
       left >= 64 && right <= 144 && left % 8 == 0 && right == left + 8 &&
       top == 0 && bottom == 12)
     return battle_digits;
+  // Battle_DrawLockedFloatingLabel draws MISS from the M, I and S glyphs.
+  constexpr u16 miss_palette = (223 << 6) | (864 / 16);
+  if (clut == miss_palette && top == 86 && bottom == 96 &&
+      ((left == 100 && right == 111) || (left == 70 && right == 74) ||
+       (left == 160 && right == 169)))
+    return battle_miss_font;
   return nullptr;
 }
 

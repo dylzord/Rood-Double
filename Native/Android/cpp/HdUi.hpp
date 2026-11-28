@@ -19,7 +19,7 @@ struct Image {
 void Load();
 void DecodePending();
 void Invalidate(int x, int y, int width, int height);
-const Image* BattleDigit(int page_x, int page_y, u16 clut,
+const Image* BattleLabel(int page_x, int page_y, u16 clut,
                          int left, int top, int right, int bottom);
 const Image* Find(std::span<const u16> vram, int page_x, int page_y, u16 clut,
                   int left, int top, int right, int bottom,

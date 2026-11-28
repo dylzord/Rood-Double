@@ -12,6 +12,7 @@
 #include "Input/Buttons.h"
 #include "Input/Controller.h"
 #include "Items/EquipmentStats.h"
+#include "Items/EquipmentTier.h"
 #include "Items/Inventory.h"
 #include "Items/Weapons.h"
 #include "Menu/Framework/EquipmentDetails.h"
@@ -345,6 +346,7 @@ void Menu_Setup_SetCombinationBladeRow(
 
     menuItem->rowIcon = blade->category;
     menuItem->material = blade->material;
+    menuItem->gearTier = Items_EquipmentTier(blade->id);
     assembledWeapon = blade->assembledWeaponIndex;
     if (assembledWeapon != 0) {
         menuItem->outsetIcon =
@@ -820,7 +822,7 @@ int Menu_Setup_SelectCombinationShield(int ingredient_slot)
     static char Menu_Setup_combinationShieldState;
     static char Menu_Setup_combinationShieldSlot;
 
-    char* menuText[2 * 9];
+    char* menuText[Items_Inventory_MenuRows * 2];
     int rowType;
     int i;
     void* stringBuf;
@@ -848,9 +850,7 @@ int Menu_Setup_SelectCombinationShield(int ingredient_slot)
     case 0:
         if (Menu_Framework_AreMenuRowsIdle() != 0) {
 
-            stringBuf = Core_Memory_AllocateFromHighEnd(0x3CC);
-
-
+            stringBuf = Core_Memory_AllocateFromHighEnd(Items_Inventory_MenuRows * 108);
 
             if (shield == NULL) {
                 menuText[0] = (char*)&Menu_Framework_menu12Text[Text_Menu_MENU12_BIN_Offset_shield];
@@ -864,7 +864,7 @@ int Menu_Setup_SelectCombinationShield(int ingredient_slot)
             Menu_Setup_availableItems[0] = itemId;
             rowType = 1;
 
-            for (i = 0; i < 8; ++i) {
+            for (i = 0; i < Items_Inventory_Slots; ++i) {
 
                 itemId = Audio_Seq_unusedInventoryIndices.shields[i];
 
@@ -944,6 +944,7 @@ void Menu_Setup_SetCombinationShieldRow(
 {
     menuItem->rowIcon = 15;
     menuItem->material = shield->base.material;
+    menuItem->gearTier = Items_EquipmentTier(shield->base.id);
     menuItem->outsetIcon = shield->isEquipped != 0;
 }
 
@@ -1497,6 +1498,7 @@ void Menu_Setup_SetCombinationArmorRow(
 {
     menuItem->rowIcon = armor->category + 14;
     menuItem->material = armor->material;
+    menuItem->gearTier = Items_EquipmentTier(armor->id);
     menuItem->outsetIcon = armor->limb != 0;
 }
 

@@ -384,6 +384,7 @@ void Menu_Inventory_CreateEquipmentRows(int count, u_short** menuText, int* rowT
     menuItem->unselectable = j & 1;
     menuItem->rowIcon = j >> 26;
     menuItem->material = (j >> 16) & 7;
+    menuItem->gearTier = Menu_Framework_RowTier(j);
     menuItem->selected = 1;
     Menu_Inventory_equippedItem = (j >> 19) & 0x7F;
 }
@@ -423,6 +424,7 @@ void Menu_Inventory_UpdateEquipmentChoices(int hasSfx)
         }
 
         menuItem->material = (temp_s0 >> 0x10) & 7;
+        menuItem->gearTier = Menu_Framework_RowTier(temp_s0);
         ++Menu_Inventory_equipListStep;
 
         if (Menu_Inventory_equipListStep == 6) {
@@ -558,6 +560,7 @@ void Menu_Inventory_UpdateEquipmentChoices(int hasSfx)
                     }
 
                     menuItem->material = (temp_s0 >> 0x10) & 7;
+                    menuItem->gearTier = Menu_Framework_RowTier(temp_s0);
                     i++;
 
                     if (i == Menu_Inventory_menuRowCount) {
@@ -969,7 +972,7 @@ int Menu_Inventory_UpdateShieldMenu(int initialize)
     int index;
 
     if (initialize != 0) {
-        for (i = 0; i < 8; ++i) {
+        for (i = 0; i < Items_Inventory_Slots; ++i) {
             index = Audio_Seq_unusedInventoryIndices.shields[i];
 
             if (index && Audio_Seq_unusedInventory.shields[index - 1].isEquipped) {
@@ -977,7 +980,7 @@ int Menu_Inventory_UpdateShieldMenu(int initialize)
             }
         }
 
-        if (i == 8) {
+        if (i == Items_Inventory_Slots) {
             index = 0;
         }
 
@@ -1004,7 +1007,7 @@ int Menu_Inventory_UpdateShieldMenu(int initialize)
         count = Items_Inventory_CountItems(3, NULL);
         hasShield = 0;
 
-        for (i = 0; i < 8; ++i) {
+        for (i = 0; i < Items_Inventory_Slots; ++i) {
             if (Audio_Seq_unusedInventory.shields[i].isEquipped != 0) {
                 hasShield = 1;
             }
@@ -1378,7 +1381,7 @@ int Menu_Inventory_UpdateEquipmentMenu(int initialize)
 
         shield = Audio_Seq_unusedInventory.shields;
 
-        for (j = 0; j < 8; ++j, ++shield) {
+        for (j = 0; j < Items_Inventory_Slots; ++j, ++shield) {
             if (shield->isEquipped != 0) {
                 Menu_Framework_FormatInventoryShieldRow(
                     shield, &rowStrings[2], &rowTypes[1], buf + 96);

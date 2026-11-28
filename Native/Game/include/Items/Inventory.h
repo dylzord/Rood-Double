@@ -137,11 +137,11 @@ typedef struct Items_InventoryIndices {
     u_char weapons[Items_Inventory_Slots];
     u_char blades[Items_Inventory_Slots];
     u_char grips[Items_Inventory_Slots];
-    u_char shields[8];
+    u_char shields[Items_Inventory_Slots];
     u_char armor[Items_Inventory_Slots];
     u_char gems[Items_Inventory_Slots];
     u_char misc[Items_Inventory_Slots];
-    u_char nativeAlignment[6];
+    u_char nativeAlignment[3];
 } Items_InventoryIndices;
 
 // decomp: vs_main_inventoryMisc (src/BATTLE/BATTLE.PRG/func_8006B57C_t.h:106)
@@ -176,7 +176,7 @@ _Static_assert(sizeof(Items_InventoryWeapon) == 0x20, "Items_InventoryWeapon mus
 // decomp: vs_main_inventory_t (src/SLUS_010.40/main.h:404)
 typedef struct Items_Inventory {
     Items_InventoryWeapon weapons[Items_Inventory_Slots];
-    Items_InventoryShield shields[8];
+    Items_InventoryShield shields[Items_Inventory_Slots];
     Items_InventoryBlade blades[Items_Inventory_Slots];
     Items_InventoryGrip grips[Items_Inventory_Slots];
     Items_InventoryArmor armor[Items_Inventory_Slots];
@@ -188,7 +188,7 @@ typedef struct Items_Inventory {
 // decomp: vs_menu_containerData (src/BATTLE/BATTLE.PRG/func_8006B57C_t.h:117)
 typedef struct Items_ContainerData {
     Items_InventoryWeapon weapons[Items_Inventory_Slots];
-    Items_InventoryShield shields[32];
+    Items_InventoryShield shields[Items_Inventory_Slots];
     Items_InventoryBlade blades[Items_Inventory_Slots];
     Items_InventoryGrip grips[Items_Inventory_Slots];
     Items_InventoryArmor armor[Items_Inventory_Slots];
@@ -202,10 +202,11 @@ typedef struct Items_ContainerIndices {
     u_short weapons[Items_Inventory_Slots];
     u_short blades[Items_Inventory_Slots];
     u_short grips[Items_Inventory_Slots];
-    u_short shields[32];
+    u_short shields[Items_Inventory_Slots];
     u_short armor[Items_Inventory_Slots];
     u_short gems[192];
     u_short misc[256];
+    u_short nativeAlignment;
 } Items_ContainerIndices;
 
 // decomp: vs_menu_container (src/BATTLE/BATTLE.PRG/func_8006B57C_t.h:132)

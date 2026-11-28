@@ -50,14 +50,14 @@ void Rood_ReadStatusPanel(RoodPanelState* panel) {
   if (!Boot_isGameplayActive || !Battle_characterState ||
       !Battle_characterState->stats)
     return;
-  const Battle_ActorStats* player = Battle_characterState->stats;
+  Battle_ActorStats* player = Battle_characterState->stats;
   values[0] = 1;
   values[1] = player->currentHp;
   values[2] = player->maxHp;
   values[3] = player->currentMp;
   values[4] = player->maxMp;
   values[5] = player->risk;
-  values[6] = player->statuses;
+  values[6] = Battle_StatusIconFlags(player);
   for (int limb = 0; limb < 5; ++limb) {
     values[7 + limb * 2] = player->limbs[limb].hp;
     values[8 + limb * 2] = player->limbs[limb].maxHp;

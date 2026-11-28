@@ -31,10 +31,13 @@
 
 extern "C" {
 #include "Battle/Abilities.h"
+#include "Battle/Actor.h"
+#include "Boot/GameLoop.h"
 #include "Field/Convenience.h"
 #include "Items/Loot.h"
 #include "Items/LuckyDrops.h"
 #include "Items/WeaponTraining.h"
+#include "Menu/Framework/Framework.h"
 #include "Movie/MoviePlayer.h"
 }
 
@@ -60,6 +63,39 @@ struct GearScreen {
 std::mutex gearMutex;
 std::optional<GearCommand> pendingGear;
 GearScreen gearScreen;
+
+struct LootGearScreen {
+  int revision = 0;
+  bool open = false;
+  std::array<RoodEquippedItem, RoodGearSlots> items{};
+};
+std::mutex lootGearMutex;
+LootGearScreen lootGearScreen;
+
+void DecodeItemName(uint16_t* name, int itemId, std::span<const VS::u8> itemNames) {
+  constexpr int nameBytes = 24;
+  const auto offset = static_cast<std::size_t>(itemId) * nameBytes;
+  if (itemId > 0 && !name[0] && offset + nameBytes <= itemNames.size())
+    Rood_DecodePanelName(name, reinterpret_cast<const char*>(itemNames.data() + offset), nameBytes);
+}
+
+bool UpdateLootGear(bool wasOpen, std::span<const VS::u8> itemNames) {
+  const bool open = lowerAttached.load() && Boot_isGameplayActive &&
+      Menu_Framework_menuState.currentMenu == Menu_Framework_LootMenuId &&
+      Battle_characterState && Battle_characterState->stats;
+  if (open == wasOpen) return open;
+
+  // Loot actions change the bag, while the player's equipped loadout stays fixed.
+  std::scoped_lock lock(lootGearMutex);
+  ++lootGearScreen.revision;
+  lootGearScreen.open = open;
+  if (open) {
+    auto& items = lootGearScreen.items;
+    Rood_ReadEquippedItems(items.data());
+    for (auto& item : items) DecodeItemName(item.name, item.itemId, itemNames);
+  }
+  return open;
+}
 
 void PublishGear(int slot, bool equipFailed,
                  std::span<const RoodGearChoice> rows = {}) {
@@ -140,11 +176,7 @@ bool UpdateGearMenu(bool open, RoodGearChange& change,
   if (overview) Rood_ReadGearOverview(rows.data());
   for (int i = 0; i < count; ++i) {
     auto& row = rows[i];
-    constexpr int nameBytes = 24;
-    const auto offset = static_cast<std::size_t>(row.itemId) * nameBytes;
-    if (row.index && row.itemId && !row.name[0] && offset + nameBytes <= itemNames.size())
-      Rood_DecodePanelName(row.name,
-          reinterpret_cast<const char*>(itemNames.data() + offset), nameBytes);
+    if (row.index) DecodeItemName(row.name, row.itemId, itemNames);
   }
   PublishGear(overview ? GearOverview : slot, command->type == EquipItem,
               std::span(rows).first(count));
@@ -274,6 +306,7 @@ int Run(int argc, char** args) {
   bool visible = false;
   bool foreground = true;
   bool gearOpen = false;
+  bool lootGearOpen = false;
   RoodGearChange gearChange{};
   while (!game.Finished()) {
     SDL_Event event;
@@ -329,6 +362,7 @@ int Run(int argc, char** args) {
       }
       game.Tick(pad, true);
       if (Platform_ConsumeQuitRequest()) return kQuitGameResult;
+      lootGearOpen = UpdateLootGear(lootGearOpen, itemNames);
       PublishPanel();
       if (comboHelper) VS::Android::ComboHelper::Update(lowerAttached.load());
     }
@@ -442,6 +476,34 @@ Java_org_rooddouble_GameActivity_readGear(JNIEnv* env, jclass, jint revision,
   }
   env->SetIntArrayRegion(rowData, 0, count * rowWidth, values.data());
   return labels;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_org_rooddouble_GameActivity_readLootGear(JNIEnv* env, jclass, jint revision,
+                                              jobjectArray names, jintArray fields) {
+  LootGearScreen state;
+  {
+    std::scoped_lock lock(lootGearMutex);
+    if (!lootGearScreen.open) return 0;
+    if (revision == lootGearScreen.revision) return revision;
+    state = lootGearScreen;
+  }
+  std::array<jint, RoodGearSlots * 4> values;
+  for (jsize i = 0; i < RoodGearSlots; ++i) {
+    const auto& item = state.items[i];
+    values[i * 4] = item.itemId;
+    values[i * 4 + 1] = item.type;
+    values[i * 4 + 2] = item.tier;
+    values[i * 4 + 3] = item.material;
+    const auto length = std::ranges::find(item.name, 0) - std::begin(item.name);
+    auto name = length ? env->NewString(item.name, static_cast<jsize>(length)) : nullptr;
+    if (env->ExceptionCheck()) return revision;
+    env->SetObjectArrayElement(names, i, name);
+    if (name) env->DeleteLocalRef(name);
+    if (env->ExceptionCheck()) return revision;
+  }
+  env->SetIntArrayRegion(fields, 0, static_cast<jsize>(values.size()), values.data());
+  return state.revision;
 }
 
 extern "C" JNIEXPORT jintArray JNICALL

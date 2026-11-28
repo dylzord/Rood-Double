@@ -52,6 +52,8 @@ typedef enum Menu_Framework_MenuCommand Menu_Framework_MenuCommand;
 enum Menu_Framework_MenuItemId { Menu_Framework_MenuItemId_None = 40 };
 typedef enum Menu_Framework_MenuItemId Menu_Framework_MenuItemId;
 
+enum { Menu_Framework_LootMenuId = 12 };
+
 // decomp: vs_mainMenu_menuSelection (src/MENU/MAINMENU.PRG/58EC.h:211)
 enum Menu_Framework_MenuSelection {
     Menu_Framework_MenuSelection_Confirm,
@@ -82,6 +84,14 @@ enum Menu_Framework_RowTypeFlag {
     Menu_Framework_RowTypeFlag_Disabled = 1,
 };
 typedef enum Menu_Framework_RowTypeFlag Menu_Framework_RowTypeFlag;
+
+// Bits 4–8 carry an optional tier between gear formatting and list rebuilds.
+enum { Menu_Framework_RowTierShift = 4, Menu_Framework_RowTierMask = 31 };
+
+static inline int Menu_Framework_RowTier(u_int flags)
+{
+    return (flags >> Menu_Framework_RowTierShift) & Menu_Framework_RowTierMask;
+}
 
 // decomp: vs_mainMenu_statPage (src/MENU/MAINMENU.PRG/58EC.h:337)
 enum Menu_Framework_StatPage {
@@ -149,6 +159,7 @@ typedef struct Menu_Framework_MenuRow {
     short targetPosition0;
     short targetPosition1;
     char text[32];
+    u_char gearTier;
     char* subText;
 } Menu_Framework_MenuRow;
 

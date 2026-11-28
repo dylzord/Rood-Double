@@ -10,6 +10,7 @@
 #include "DiscQueue.h"
 #include "Items/Equipment.h"
 #include "Items/EquipmentStats.h"
+#include "Items/EquipmentTier.h"
 #include "Items/Inventory.h"
 #include "Items/Loadout.h"
 #include "Items/Weapons.h"
@@ -195,7 +196,8 @@ void Menu_Framework_FormatWeaponRow(
         (char*)&Menu_Framework_itemHelp[Text_Menu_ITEMHELP_BIN_Offset_weaponDescTemplate]);
 
     menuText[1] = buf;
-    *rowType = (blade->category << 0x1A) + (blade->material << 0x10);
+    *rowType = (blade->category << 0x1A) + (blade->material << 0x10)
+        + (Items_EquipmentTier(blade->id) << Menu_Framework_RowTierShift);
 }
 
 // decomp: MAINMENU.PRG vs_mainMenu_setWeaponRowFromInventory (src/MENU/MAINMENU.PRG/2D10.c:169)
@@ -237,7 +239,8 @@ void Menu_Framework_FormatBladeRow(
 
     menuText[0] = Menu_Framework_itemNames[blade->id + Text_Menu_ITEMNAME_BIN_Index_item0];
     menuText[1] = buf;
-    *rowType = (blade->category << 0x1A) + (blade->material << 0x10);
+    *rowType = (blade->category << 0x1A) + (blade->material << 0x10)
+        + (Items_EquipmentTier(blade->id) << Menu_Framework_RowTierShift);
 }
 
 // decomp: MAINMENU.PRG vs_mainMenu_setGripRow (src/MENU/MAINMENU.PRG/2D10.c:209)
@@ -289,7 +292,8 @@ void Menu_Framework_FormatShieldRow(
 
     menuText[0] = Menu_Framework_itemNames[shieldBase->id + Text_Menu_ITEMNAME_BIN_Index_item0];
     menuText[1] = buf;
-    *rowType = (shieldBase->material << 0x10) + 0x3C000000;
+    *rowType = (shieldBase->material << 0x10) + 0x3C000000
+        + (Items_EquipmentTier(shieldBase->id) << Menu_Framework_RowTierShift);
 }
 
 // decomp: MAINMENU.PRG vs_mainMenu_setShieldRowFromInventory (src/MENU/MAINMENU.PRG/2D10.c:259)
@@ -316,7 +320,8 @@ void Menu_Framework_FormatArmorRow(
     Items_EquipmentPartStats* armorBase = &armor->armor;
 
     menuText[0] = Menu_Framework_itemNames[armorBase->id];
-    *rowType = ((armorBase->category + 14) << 0x1A) + (armorBase->material << 0x10);
+    *rowType = ((armorBase->category + 14) << 0x1A) + (armorBase->material << 0x10)
+        + (Items_EquipmentTier(armorBase->id) << Menu_Framework_RowTierShift);
 
     if (armorBase->category == 7) {
         menuText[1] = (char*)&Menu_Framework_itemHelp[Menu_Framework_itemHelp

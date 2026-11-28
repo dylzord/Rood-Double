@@ -452,8 +452,8 @@ usize PageSpace::Execute(std::span<const u32> w, PrimitiveSpace space,
 #ifdef ROOD_ANDROID
     if (p.textured && ActiveSurface() && m_depth == 0) {
       Prim hd = p;
-      // Floating values are projected from the world and may inherit a texture window.
-      hd.replacement = quad ? Android::HdUi::BattleDigit(m_pageX, m_pageY, p.clut,
+      // Floating labels are projected from the world and may inherit a texture window.
+      hd.replacement = quad ? Android::HdUi::BattleLabel(m_pageX, m_pageY, p.clut,
           v[0].u, v[0].v, v[3].u, v[3].v) : nullptr;
       if (!hd.replacement && m_mirrorUi && m_winMaskX == 0 && m_winMaskY == 0) {
         const auto [left, right] = std::minmax_element(v, v + n, [](auto a, auto b) { return a.u < b.u; });

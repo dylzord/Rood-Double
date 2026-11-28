@@ -25,6 +25,8 @@ public final class GameActivity extends SDLActivity implements DisplayManager.Di
     private int gearRevision = -1;
     private ComboView combo;
     private int comboRevision = -1;
+    private LootGearView lootGear;
+    private int lootGearRevision;
     private int displayId = -1;
     private boolean active;
     private volatile boolean quitGame;
@@ -32,11 +34,14 @@ public final class GameActivity extends SDLActivity implements DisplayManager.Di
     private final int[] gearMeta = new int[4];
     private final int[] gearRows = new int[100 * GearView.ROW_VALUES];
     private final String[] comboItemNames = new String[ComboView.ITEM_COUNT];
+    private final String[] lootGearNames = new String[LootGearView.SLOT_COUNT];
+    private final int[] lootGearFields = new int[LootGearView.SLOT_COUNT * LootGearView.FIELDS_PER_SLOT];
     private static native void setLowerAttached(boolean shown);
     private static native int[] readPanel(String[] targetLabels);
     private static native void gearCommand(int type, int slot, int index);
     private static native String[] readGear(int revision, int[] meta, int[] rows);
     private static native int[] readCombo(int revision, String[] itemNames);
+    private static native int readLootGear(int revision, String[] names, int[] fields);
     @Override protected String[] getLibraries() { return new String[]{"rood"}; }
     @Override protected String[] getArguments() { return getIntent().getStringArrayExtra("settings"); }
 
@@ -58,13 +63,34 @@ public final class GameActivity extends SDLActivity implements DisplayManager.Di
     private final Runnable redraw = new Runnable() {
         @Override public void run() {
             if (panel == null || !active) return;
+            boolean wasLootOpen = lootGear != null;
+            updateLootGear();
             int[] values = readPanel(targetLabels);
             panel.update(values, targetLabels[0], targetLabels[1]);
+            if (wasLootOpen && lootGear == null) panel.resumeAfterLoot();
             updateGearMenu();
             updateComboHelper();
             handler.postDelayed(this, gear == null ? 100 : 33);
         }
     };
+
+    private void updateLootGear() {
+        int revision = readLootGear(lootGearRevision, lootGearNames, lootGearFields);
+        if (revision == lootGearRevision) return;
+        lootGearRevision = revision;
+        if (revision == 0) {
+            lowerLayout.removeView(lootGear);
+            lootGear = null;
+            return;
+        }
+        if (lootGear == null) {
+            panel.suspendForLoot();
+            lootGear = new LootGearView(lowerLayout.getContext());
+            lootGear.setElevation(1);
+            lowerLayout.addView(lootGear, new FrameLayout.LayoutParams(-1, -1));
+        }
+        lootGear.update(lootGearNames, lootGearFields);
+    }
 
     private void updateGearMenu() {
         String[] names = readGear(gearRevision, gearMeta, gearRows);
@@ -146,6 +172,8 @@ public final class GameActivity extends SDLActivity implements DisplayManager.Di
         gearRevision = -1;
         combo = null;
         comboRevision = -1;
+        lootGear = null;
+        lootGearRevision = 0;
         lower = null;
         displayId = -1;
     }

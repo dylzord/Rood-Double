@@ -11,6 +11,7 @@
 #include "Input/Buttons.h"
 #include "Input/Controller.h"
 #include "Items/EquipmentStats.h"
+#include "Items/EquipmentTier.h"
 #include "Items/Inventory.h"
 #include "Items/Weapons.h"
 #include "Menu/Framework/EquipmentDetails.h"
@@ -675,6 +676,7 @@ int Menu_Setup_UpdateAssembly(int initialize_assembly)
         menuItem->targetPosition0 = 162;
         if (Menu_Setup_assemblyBladeToAssemble != 0) {
             menuItem->rowIcon = blade->category;
+            menuItem->gearTier = Items_EquipmentTier(blade->id);
             menuItem->material = blade->material;
         } else {
             menuItem->fontColor = 1;
@@ -1120,7 +1122,7 @@ int Menu_Setup_UpdateGemAttachment(int equipment_category_selection)
 
         i = 0;
 
-        for (j = 0; j < (Menu_Setup_gemAttachmentIsShield ? 8 : Items_Inventory_Slots); ++j) {
+        for (j = 0; j < Items_Inventory_Slots; ++j) {
             char* equipment_description_buffer = textBuf;
             itemInfo = 0;
 
@@ -1374,6 +1376,7 @@ int Menu_Setup_UpdateGemAttachment(int equipment_category_selection)
                 i = rowTypes[0];
                 menuItem->rowIcon = i >> 0x1A;
                 menuItem->material = (i >> 0x10) & 7;
+                menuItem->gearTier = Menu_Framework_RowTier(i);
                 Menu_Setup_gemAttachmentAppearStep = 0;
                 Menu_Setup_gemAttachmentState = 4;
             } else {

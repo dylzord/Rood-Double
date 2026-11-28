@@ -144,7 +144,7 @@ void Menu_Inventory_SortWeapons(int stat)
 void Menu_Inventory_SortShields(int stat)
 {
     Items_ShieldLoadout uiShield;
-    char sortedIndices[8];
+    char sortedIndices[Items_Inventory_Slots];
     int i;
     int sortedPos;
 
@@ -159,7 +159,7 @@ void Menu_Inventory_SortShields(int stat)
         int index;
         int maxValue = -INT_MAX - 1;
 
-        for (i = 0; i < 8; ++i) {
+        for (i = 0; i < Items_Inventory_Slots; ++i) {
             int value;
             index = indices[i];
 
@@ -179,7 +179,7 @@ void Menu_Inventory_SortShields(int stat)
             break;
         }
 
-        for (i = 0; i < 8; ++i) {
+        for (i = 0; i < Items_Inventory_Slots; ++i) {
             index = indices[i];
 
             if (index != 0) {
@@ -194,7 +194,7 @@ void Menu_Inventory_SortShields(int stat)
         }
     }
 
-    memcpy(indices, sortedIndices, 8);
+    memcpy(indices, sortedIndices, sizeof sortedIndices);
 }
 
 // decomp: MENU _sortMisc (src/MENU/items1.h:899)

@@ -22,7 +22,9 @@
 u_char Items_miscItemInvoked;
 
 // decomp: vs_mainMenu_inventoryItemCapacities (vs_mainMenu_inventoryItemCapacities@MENU/MAINMENU.PRG)
-u_char Items_Inventory_inventoryItemCapacities[] = { 99, 99, 99, 8, 99, 99, 99, 2 };
+u_char Items_Inventory_inventoryItemCapacities[] = { Items_Inventory_Slots, Items_Inventory_Slots,
+    Items_Inventory_Slots, Items_Inventory_Slots, Items_Inventory_Slots,
+    Items_Inventory_Slots, Items_Inventory_Slots, 2 };
 
 // decomp: BATTLE.PRG vs_battle_itemIdIsInInventory (src/BATTLE/BATTLE.PRG/146C.c:9646)
 int Items_InventoryItemCount(int id)
@@ -133,7 +135,7 @@ void Items_Inventory_UnequipShield(void)
 
     Items_EquipAshleyShield(NULL);
 
-    for (i = 0; i < 8; ++i) {
+    for (i = 0; i < Items_Inventory_Slots; ++i) {
         Audio_Seq_unusedInventory.shields[i].isEquipped = 0;
     }
 }
@@ -493,7 +495,7 @@ int Items_Inventory_CopyItem(int itemCategory, Items_Inventory* targetInventory,
         Items_InventoryShield* target = &sourceInventory->shields[sourceItemIndex];
         Items_InventoryShield* source = &targetInventory->shields[emptySlot];
 
-        if (itemCount != 8) {
+        if (itemCount != Items_Inventory_Slots) {
             gemCount = 0;
             for (i = 0; i < 3; ++i) {
                 if (target->gems[i] != 0) {
@@ -660,7 +662,9 @@ void Items_Inventory_StoreEquippedStats(void)
 void Items_Inventory_ResetMainMenuStatics(void)
 {
     {
-        static const u_char initial[] = { 99, 99, 99, 8, 99, 99, 99, 2 };
+        static const u_char initial[] = { Items_Inventory_Slots, Items_Inventory_Slots,
+            Items_Inventory_Slots, Items_Inventory_Slots, Items_Inventory_Slots,
+            Items_Inventory_Slots, Items_Inventory_Slots, 2 };
         memcpy((void*)&Items_Inventory_inventoryItemCapacities, &initial, sizeof Items_Inventory_inventoryItemCapacities);
     }
 }
