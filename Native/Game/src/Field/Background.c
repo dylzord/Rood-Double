@@ -18,6 +18,7 @@
 #include "Items/Loot.h"
 #include "Items/TreasureChests.h"
 #include "Render/Palette.h"
+#include "Render/Presentation.h"
 #include "Render/Render.h"
 #include "Render/RoomDraw.h"
 #include "Render/Textures.h"
@@ -200,9 +201,12 @@ void Field_DrawRoomBackground(VECTOR* background_rotation_override)
             Field_DrawRoomBackgroundTiles(Field_loadedBackgroundLayout, x, y, Field_legacyBackgroundTexturePage);
         }
     } else if (Field_isSolidBackground != 0) {
+        // Repaint the whole viewport before drawing geometry. The widened
+        // edges otherwise retain pixels from this buffer's previous frame.
+        const int margin = Render_WorldHorizontalMargin();
         prim = ((Render_FrameScratch*)((uintptr_t)Core_ScratchBase() + 0x000))->primitiveCursor;
         setPolyFT4(prim);
-        setXY4(prim, 0, 0, 320, 0, 0, 240, 320, 240);
+        setXY4(prim, -margin, 0, 320 + margin, 0, -margin, 240, 320 + margin, 240);
         setUV4(prim, 248, 248, 249, 248, 248, 249, 249, 249);
         if (Field_roomTint.isActive != 0) {
             red = 128 + Field_roomTint.red * 4;

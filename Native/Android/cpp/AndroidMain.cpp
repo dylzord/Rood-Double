@@ -34,6 +34,7 @@ extern "C" {
 #include "Battle/Actor.h"
 #include "Boot/GameLoop.h"
 #include "Field/Convenience.h"
+#include "Field/MinimapScene.h"
 #include "Items/Loot.h"
 #include "Items/LuckyDrops.h"
 #include "Items/WeaponTraining.h"
@@ -226,6 +227,7 @@ int Run(int argc, char** args) {
   Items_SetGuaranteedWeaponClassGrowth(enabled(8));
   Battle_SetEasierChains(argc >= 11 && enabled(10));
   const bool comboHelper = argc >= 12 && enabled(11);
+  Field_SetSnowflyGuide(argc >= 13 && enabled(12));
   VS::Android::ComboHelper::Initialize(comboHelper ? std::span<const VS::u8>(itemNames)
                                                    : std::span<const VS::u8>{});
   if (!Items_SetLuckyDrops(enabled(9)))
@@ -535,7 +537,7 @@ Java_org_rooddouble_GameActivity_readPanel(JNIEnv* env, jclass,
 }
 
 int main(int argc, char** argv) {
-  if (argc < 10 || argc > 12) return 1;
+  if (argc < 10 || argc > 13) return 1;
   try {
     return Run(argc, argv);
   } catch (const std::exception& error) {

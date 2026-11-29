@@ -32,8 +32,9 @@ import java.io.File;
 public final class LauncherActivity extends Activity {
     static final String[] OPTIONS = {"Widescreen 3D", "Always drop loot", "Save anywhere",
         "Workshop anywhere", "Guaranteed weapon class growth", "Lucky drops", "Easier Chains",
-        "Combo Helper"};
+        "Combo Helper", "Snowfly Guide"};
     private static final int COMBO_HELPER = 7;
+    private static final int SNOWFLY_GUIDE = 8;
     static final int[] DROP_VALUES = {100, 150, 200, 300, 500, 1000};
     private static final int IMPORT_ZIP = 10, PLAY = 11, PICK_CUE = 12, PICK_BIN = 13;
     private static final Typeface LABEL = Typeface.create("sans-serif-condensed", Typeface.BOLD);
@@ -145,6 +146,7 @@ public final class LauncherActivity extends Activity {
         for (int i = 2; i <= 4; ++i) addCheck(gameplay, i);
         addCheck(gameplay, 6);
         addCheck(gameplay, COMBO_HELPER);
+        addCheck(gameplay, SNOWFLY_GUIDE);
     }
 
     @Override protected void onStart() {

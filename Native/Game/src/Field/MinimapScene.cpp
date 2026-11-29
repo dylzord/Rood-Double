@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -14,6 +15,7 @@
 extern "C" {
 #include "Audio/Seq/Channel.h"
 #include "Field/Gimmicks.h"
+#include "Field/Room.h"
 #include "Render/Display.h"
 #include "Render/Frame.h"
 #include "Render/Render.h"
@@ -57,6 +59,15 @@ constexpr int kDimBlue = 47;
 constexpr int kFillBlue = 63;
 constexpr int kMinimapTextureX = 768;
 constexpr size_t kQuadCorners = 4;
+constexpr unsigned kSnowflyForestZone = 40;
+constexpr unsigned kWoodGate = 26;
+constexpr unsigned kCityWallsSouthZone = 28;
+// Indexed by the minimap's one-based room ID. Door destinations are zero-based.
+// The main route visits the Earth Dragon. Detours join back onto that route.
+constexpr std::array<unsigned, kWoodGate> kSnowflyNextRoom{
+    1, 3, 1, 4, 9, 1, 11, 4, 16, 22, 4, 13, 11,
+    23, 12, 14, 18, 18, 19, 20, 24, 0, 14, 16, 25, 3};
+bool snowflyGuide = false;
 constexpr std::array<size_t, kTableCount> kIndexCounts{3, 4, 2, 2, 1};
 static_assert(sizeof(Field_MapRoom) == kRoomBytes);
 static_assert(kDoorStateBase + UINT8_MAX < sizeof(State_StateFlags));
@@ -192,7 +203,54 @@ void SetPoint(int16_t& x, int16_t& y, Core_GteWord packed) {
   y = static_cast<int16_t>(static_cast<uint32_t>(packed) >> kDoorStateShift);
 }
 
-void DoorMarker(uint32_t entry, Core_GteWord xy, Packets& packets) {
+void DoorCross(Core_GteWord xy, int red, int green, int blue, Packets& packets) {
+  for (int axis = 0; axis < 2; ++axis) {
+    auto* tile = packets.Next<TILE>();
+    setTile(tile);
+    setRGB0(tile, red, green, blue);
+    SetPoint(tile->x0, tile->y0, xy);
+    if (axis == 0) {
+      --tile->y0;
+      setWH(tile, 1, kDoorCrossLength);
+    } else {
+      --tile->x0;
+      setWH(tile, kDoorCrossLength, 1);
+    }
+    Link(kMarkerSlot, tile);
+  }
+}
+
+// Most forest exit dots are suppressed by the paling. Project the selected
+// exit's trigger tiles into the current map's room-centred tile coordinates.
+std::optional<SVECTOR> SnowflyExitPosition(unsigned room) {
+  if (!snowflyGuide || room == 0 || room > kSnowflyNextRoom.size() ||
+      !Field_roomData.doors || !Field_roomData.collisionMap) return std::nullopt;
+  const auto& grid = *Field_roomData.collisionMap;
+  const unsigned zone = room == kWoodGate ? kCityWallsSouthZone : kSnowflyForestZone;
+  const unsigned next = kSnowflyNextRoom[room - 1];
+  const size_t doorCount = Field_roomData.header.doorsLength / sizeof(Field_MpdDoorRecord);
+  int x = 0, z = 0, count = 0;
+  for (size_t i = 0; i < doorCount; ++i) {
+    const auto& door = Field_roomData.doors[i];
+    if (door.destinationZoneId != zone || door.destinationRoomId != next) continue;
+    if (door.tileLocation.tileX >= grid.width || door.tileLocation.tileZ >= grid.height)
+      continue;
+    x += door.tileLocation.tileX;
+    z += door.tileLocation.tileZ;
+    ++count;
+  }
+  if (!count) return std::nullopt;
+  return SVECTOR{static_cast<int16_t>((2 * x + count) / (2 * count) - grid.width / 2),
+                 0,
+                 static_cast<int16_t>((2 * z + count) / (2 * count) - grid.height / 2),
+                 0};
+}
+
+void DoorMarker(uint32_t entry, Core_GteWord xy, Packets& packets, bool guide) {
+  if (guide) {
+    DoorCross(xy, 0, kFullIntensity, 0, packets);
+    return;
+  }
   const unsigned gate = entry >> kDoorGateShift;
   const auto* flags =
       reinterpret_cast<const unsigned char*>(&Audio_Seq_unusedStateFlags);
@@ -222,20 +280,7 @@ void DoorMarker(uint32_t entry, Core_GteWord xy, Packets& packets) {
   } else if (state & kDoorStateMask) {
     return;
   }
-  for (int axis = 0; axis < 2; ++axis) {
-    auto* tile = packets.Next<TILE>();
-    setTile(tile);
-    setRGB0(tile, red, green, blue);
-    SetPoint(tile->x0, tile->y0, xy);
-    if (axis == 0) {
-      --tile->y0;
-      setWH(tile, 1, kDoorCrossLength);
-    } else {
-      --tile->x0;
-      setWH(tile, kDoorCrossLength, 1);
-    }
-    Link(kMarkerSlot, tile);
-  }
+  DoorCross(xy, red, green, blue, packets);
 }
 
 size_t RequiredBytes(Bytes bytes, const std::vector<Room>& rooms) {
@@ -287,7 +332,7 @@ void Shape(size_t table, const std::array<Core_GteWord, kQuadCorners>& xy,
   }
 }
 
-void DrawRoom(const Room& room, bool current, Packets& packets) {
+void DrawRoom(const Room& room, bool current, Packets& packets, bool guideWoodGate) {
   std::array<Core_GteWord, kMaximumVertices> points{};
   const size_t count = room.vertices.size() / sizeof(SVECTOR);
   for (size_t vertex = 0; vertex < count; ++vertex) {
@@ -308,7 +353,7 @@ void DrawRoom(const Room& room, bool current, Packets& packets) {
         xy[corner] = points[(entry >> (corner * CHAR_BIT)) & UINT8_MAX];
       }
       if (table == kDoors) {
-        DoorMarker(entry, xy[0], packets);
+        DoorMarker(entry, xy[0], packets, guideWoodGate && item == 0);
       } else {
         Shape(table, xy, packets);
       }
@@ -316,6 +361,8 @@ void DrawRoom(const Room& room, bool current, Packets& packets) {
   }
 }
 }  // namespace
+
+void Field_SetSnowflyGuide(int enabled) { snowflyGuide = enabled != 0; }
 
 int Field_ValidateMapScene(const void* data, size_t size) {
   if (data == nullptr) return Invalid("null scene", 0);
@@ -359,12 +406,24 @@ void Field_DrawMinimapScene(void* data, size_t size) noexcept(false) {
   if (!ReadScene(bytes, true, rooms, names)) {
     throw std::runtime_error("Invalid resolved minimap scene");
   }
-  Packets packets(RequiredBytes(bytes, rooms));
+  const uint32_t location = Word(bytes, kWordBytes + 2 * kWordBytes);
+  const unsigned room = location >> 16;
+  auto guide = (location & UINT16_MAX) == kSnowflyForestZone && Word(bytes, kWordBytes)
+                   ? SnowflyExitPosition(room) : std::nullopt;
+  // The Wood Gate's onward exit already has the first authored door dot.
+  const bool guideWoodGate = guide && room == kWoodGate && !rooms[0].tables[kDoors].empty();
+  if (guideWoodGate) guide.reset();
+  Packets packets(RequiredBytes(bytes, rooms) + (guide ? 2 * sizeof(TILE) : 0));
   const VECTOR translation{0, 0, kMinimapDepth, 0};
   Core_Gte_SetTransVector(&translation);
   for (size_t index = 0; index < rooms.size(); ++index) {
     if (Word(bytes, kWordBytes + index * kRoomBytes) == 0) continue;
-    DrawRoom(rooms[index], index == 0, packets);
+    DrawRoom(rooms[index], index == 0, packets, index == 0 && guideWoodGate);
+  }
+  if (guide) {
+    Core_GteWord xy, depth, flags;
+    Core_Gte_RotTransPers(&*guide, &xy, &depth, &flags);
+    DoorCross(xy, 0, kFullIntensity, 0, packets);
   }
   for (size_t slot : {kGeometrySlot, kMarkerSlot}) {
     auto* mode = packets.Next<DR_MODE>();

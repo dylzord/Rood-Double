@@ -1,6 +1,6 @@
 # Rood Double
 
-**0.1.4 · Beta**
+**0.1.5 · Beta**
 
 ## Description
 
@@ -8,7 +8,7 @@
 
 ## Install and import game data
 
-Download `Rood-Double-0.1.4.apk` from the GitHub Releases page and install it on
+Download `Rood-Double-0.1.5.apk` from the GitHub Releases page and install it on
 your AYN Thor. Enable the lower screen and open Rood Double from the upper
 screen. Bring your own US copy of Vagrant Story (`SLUS-01040`) and choose one of
 the import methods below. The **Play** button becomes available when the
@@ -53,6 +53,7 @@ saves before uninstalling the app.
 | Easier Chains | Doubles the input window for chain attacks. Off by default, which uses the original timing. |
 | Lucky drops | Gives eligible equipment drops a chance to rise one or two tiers when a higher tier exists, with a separate chance to become Damascus. |
 | Combo Helper | Shows inventory recipes for tier and material upgrades on the lower screen in the Combine menus. On by default. |
+| Snowfly Guide | Marks the next exit through Snowfly Forest with a green dot on the minimap. Off by default. |
 
 ## Lower screen
 
@@ -96,7 +97,7 @@ tools/meson-1.9.0-633807/meson.py
 Use a complete sfizz source archive with its submodules included. The
 build downloads and verifies the remaining media and HD UI dependencies.
 It writes a debug-signed APK to `build/rood-android/Rood-Double-debug.apk`.
-Pass `-NativeOnly` to build only the native game library. The 0.1.4 beta APK
+Pass `-NativeOnly` to build only the native game library. The 0.1.5 beta APK
 also uses debug signing.
 
 ## Credits

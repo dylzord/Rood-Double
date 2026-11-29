@@ -14,6 +14,7 @@ extern "C" {
 
 int Field_ValidateMapScene(const void* data, size_t size);
 void Field_DrawMinimapScene(void* data, size_t size) FIELD_MAP_THROWS;
+void Field_SetSnowflyGuide(int enabled);
 Field_MapRoomName* Field_ResolveSceneRoomData(void* data,
                                               size_t size) FIELD_MAP_THROWS;
 
